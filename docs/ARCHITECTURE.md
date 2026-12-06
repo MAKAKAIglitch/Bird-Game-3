@@ -89,7 +89,7 @@ The current renderer:
 7. Submits a clear-color render pass and presents it.
 8. Recreates swapchain-dependent resources after the window size changes.
 
-There is no graphics pipeline, shader, mesh, or camera yet.
+There is no graphics pipeline, shader, mesh, or camera yet. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
 
 ## Next technical milestone
 
