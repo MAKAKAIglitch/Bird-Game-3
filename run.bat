@@ -36,13 +36,13 @@ if errorlevel 1 (
     goto :finish
 )
 
-rem Add the Vulkan SDK compiler directory when VULKAN_SDK is configured.
-if defined VULKAN_SDK if exist "%VULKAN_SDK%\Bin\glslangValidator.exe" set "PATH=%VULKAN_SDK%\Bin;%PATH%"
+rem Find an existing Vulkan SDK, including installations made after this
+rem command window was opened.
+call :configure_vulkan_sdk
 where glslangValidator >nul 2>nul
 if errorlevel 1 (
-    echo [ERROR] glslangValidator was not found.
-    echo Install the Vulkan SDK and check the VULKAN_SDK environment variable.
-    goto :finish
+    call :install_vulkan_sdk
+    if errorlevel 1 goto :finish
 )
 
 echo.
@@ -61,7 +61,73 @@ cmake -S "%PROJECT_DIR%" -B "%BUILD_DIR%" ^
     -DBG3_BUILD_TOOLS=OFF ^
     -DBG3_BUILD_TESTS=OFF ^
     -DBG3_BUILD_JOLT=%BG3_BUILD_JOLT%
-if errorlevel 1 goto :configure_failed
+if errorlevel 1 goto :configure_vulkan_sdk
+rem Prefer a working environment variable from the current process.
+if defined VULKAN_SDK if exist "%VULKAN_SDK%\Bin\glslangValidator.exe" goto :vulkan_sdk_ready
+set "VULKAN_SDK="
+if defined VK_SDK_PATH if exist "%VK_SDK_PATH%\Bin\glslangValidator.exe" set "VULKAN_SDK=%VK_SDK_PATH%"
+if defined VULKAN_SDK goto :vulkan_sdk_ready
+
+rem The LunarG installer writes VULKAN_SDK at machine scope. Read it again
+rem because a running CMD process does not automatically receive new variables.
+for /f "tokens=1,2,*" %%A in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v VULKAN_SDK 2^>nul') do if /I "%%A"=="VULKAN_SDK" set "VULKAN_SDK=%%C"
+if defined VULKAN_SDK if exist "%VULKAN_SDK%\Bin\glslangValidator.exe" goto :vulkan_sdk_ready
+set "VULKAN_SDK="
+
+rem Fall back to the installer's documented default directory.
+for /f "delims=" %%D in ('dir /b /ad /o-n "C:\VulkanSDK" 2^>nul') do (
+    if not defined VULKAN_SDK if exist "C:\VulkanSDK\%%D\Bin\glslangValidator.exe" set "VULKAN_SDK=C:\VulkanSDK\%%D"
+)
+
+:vulkan_sdk_ready
+if defined VULKAN_SDK if exist "%VULKAN_SDK%\Bin\glslangValidator.exe" set "PATH=%VULKAN_SDK%\Bin;%PATH%"
+exit /b 0
+
+:install_vulkan_sdk
+where winget >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] glslangValidator was not found and WinGet is unavailable.
+    echo Install the official LunarG Vulkan SDK from:
+    echo https://vulkan.lunarg.com/sdk/home
+    exit /b 1
+)
+
+echo.
+echo The Vulkan SDK is missing. Bird Game 3 needs its headers, loader
+echo development files and glslangValidator to build the game.
+echo The official SDK download is about 300 MB and needs roughly 1 GB of disk space.
+echo WinGet installs the machine-wide SDK and may request administrator approval.
+echo.
+choice /C YN /N /M "Install the official Vulkan SDK now? [Y/N]: "
+if errorlevel 2 (
+    echo.
+    echo Vulkan SDK installation skipped.
+    exit /b 1
+)
+
+echo.
+echo === Installing Vulkan SDK from the WinGet package source ===
+winget install --exact --id KhronosGroup.VulkanSDK --accept-source-agreements --accept-package-agreements
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Vulkan SDK installation failed or was cancelled.
+    echo You can install it manually from https://vulkan.lunarg.com/sdk/home
+    exit /b 1
+)
+
+call :configure_vulkan_sdk
+where glslangValidator >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo [ERROR] The SDK installer finished, but glslangValidator is still unavailable.
+    echo Restart Windows or install the SDK manually from https://vulkan.lunarg.com/sdk/home
+    exit /b 1
+)
+
+echo Vulkan SDK detected: "%VULKAN_SDK%"
+exit /b 0
+
+:configure_failed
 
 echo.
 echo === Bird Game 3: build ===
