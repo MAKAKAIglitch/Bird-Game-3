@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(BirdGame3
-    VERSION 0.22.0
+    VERSION 0.23.0
     DESCRIPTION "Open-source open-world bird flight and combat game"
     LANGUAGES CXX
 )
@@ -285,6 +285,20 @@ if(BG3_BUILD_TESTS)
         target_compile_options(birdgame_fixed_step_clock_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME birdgame_fixed_step_clock_tests COMMAND birdgame_fixed_step_clock_tests)
+
+    add_executable(birdgame_leg_ik_tests
+        tests/leg_ik_tests.cpp
+    )
+    target_include_directories(birdgame_leg_ik_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_compile_features(birdgame_leg_ik_tests PRIVATE cxx_std_20)
+    if(MSVC)
+        target_compile_options(birdgame_leg_ik_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(birdgame_leg_ik_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME birdgame_leg_ik_tests COMMAND birdgame_leg_ik_tests)
 
     add_executable(birdgame_flight_sandbox_tests
         tests/flight_sandbox_tests.cpp
