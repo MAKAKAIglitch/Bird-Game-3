@@ -741,20 +741,6 @@ int test_semantic_flight_animation_crossfades()
 
     bg3::assets::GltfAnimationClip glide_clip = mesh.animations[0];
     glide_clip.name = "pigeon_glide_loop";
-    for (bg3::assets::GltfAnimationChannel& channel : glide_clip.channels)
-    {
-        if (channel.path == bg3::assets::GltfAnimationPath::rotation &&
-            channel.components == 4U)
-        {
-            for (std::size_t key = 0; key < channel.values.size() / 4U; ++key)
-            {
-                channel.values[key * 4U + 0U] = 0.0F;
-                channel.values[key * 4U + 1U] = 0.0F;
-                channel.values[key * 4U + 2U] = 0.0F;
-                channel.values[key * 4U + 3U] = 1.0F;
-            }
-        }
-    }
     mesh.animations.push_back(glide_clip);
 
     bg3::assets::GltfAnimationClip stall_clip = glide_clip;
