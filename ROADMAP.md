@@ -36,6 +36,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Connect the 120 Hz fixed-step clock to the application loop and keyboard flight controls.
 - [x] Expose basic airspeed, altitude, angle-of-attack, and stall telemetry in the window title.
 - [x] Add toggleable in-scene Lift, Drag, Thrust, and Weight debug vectors.
+- [x] Extract force-vector geometry into a Vulkan-independent helper and test directions, colors, scaling, and invalid input.
 - [ ] Add a compact in-scene telemetry overlay with numeric force/airspeed readouts.
 - [ ] Capture baseline CPU timings on documented hardware.
 - [x] Connect flight state and interpolated transforms to the controllable wireframe bird placeholder (skeletal/feather articulation remains future work).
