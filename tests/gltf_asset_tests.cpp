@@ -1,4 +1,5 @@
 #include "assets/gltf_asset.hpp"
+#include "assets/gltf_flight_animator.hpp"
 
 #include <filesystem>
 #include <cmath>
@@ -722,6 +723,204 @@ int test_prototype_pigeon_asset()
     return 0;
 }
 
+int test_semantic_flight_animation_crossfades()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_PROJECT_DIR) /
+        "assets" / "prototype_pigeon.gltf";
+    const bg3::assets::GltfMeshResult imported =
+        bg3::assets::load_gltf_scene_mesh(fixture);
+    if (!imported.success)
+    {
+        std::cerr << "Flight animator fixture error: " << imported.error << '\n';
+        return fail("semantic animation fixture could not be imported");
+    }
+
+    bg3::assets::GltfMeshData mesh = imported.mesh;
+    mesh.animations[0].name = "pigeon_flap_cycle";
+
+    bg3::assets::GltfAnimationClip glide_clip = mesh.animations[0];
+    glide_clip.name = "pigeon_glide_loop";
+    for (bg3::assets::GltfAnimationChannel& channel : glide_clip.channels)
+    {
+        if (channel.path == bg3::assets::GltfAnimationPath::rotation &&
+            channel.components == 4U)
+        {
+            for (std::size_t key = 0; key < channel.values.size() / 4U; ++key)
+            {
+                channel.values[key * 4U + 0U] = 0.0F;
+                channel.values[key * 4U + 1U] = 0.0F;
+                channel.values[key * 4U + 2U] = 0.0F;
+                channel.values[key * 4U + 3U] = 1.0F;
+            }
+        }
+    }
+    mesh.animations.push_back(glide_clip);
+
+    bg3::assets::GltfAnimationClip stall_clip = glide_clip;
+    stall_clip.name = "pigeon_stall_loop";
+    mesh.animations.push_back(stall_clip);
+
+    const bg3::assets::GltfFlightAnimationClips clips =
+        bg3::assets::discover_gltf_flight_animation_clips(mesh);
+    if (clips.flap != 0U || clips.glide != 1U || clips.stall != 2U ||
+        clips.idle != bg3::assets::kNoGltfAnimation ||
+        clips.takeoff != bg3::assets::kNoGltfAnimation ||
+        clips.landing != bg3::assets::kNoGltfAnimation)
+    {
+        return fail("semantic clip discovery did not match named clips or missing roles");
+    }
+
+    const auto bind_pose = bg3::assets::build_gltf_bind_pose(mesh);
+    if (!bind_pose.success)
+    {
+        std::cerr << "Flight animator bind-pose error: " << bind_pose.error << '\n';
+        return fail("semantic animator bind pose could not be evaluated");
+    }
+
+    bg3::assets::GltfFlightAnimator animator(clips);
+    auto pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::idle,
+        0.20, 0.0, 0.0);
+    if (!pose.success)
+    {
+        std::cerr << "Idle animation error: " << pose.error << '\n';
+        return fail("missing idle clip should resolve cleanly to the bind pose");
+    }
+
+    pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::glide,
+        0.10, 0.0, 0.0);
+    const auto glide_midpoint = bg3::assets::sample_gltf_animation(
+        mesh, clips.glide, 0.10F, true);
+    if (!pose.success || !glide_midpoint.success)
+    {
+        std::cerr << "Glide cross-fade error: " << pose.error << " / "
+                  << glide_midpoint.error << '\n';
+        return fail("glide clip could not be sampled during a cross-fade");
+    }
+
+    bool glide_is_intermediate = false;
+    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
+    {
+        for (std::size_t component = 0; component < 16U; ++component)
+        {
+            const float from_bind =
+                std::abs(pose.local_matrices[node][component] -
+                         bind_pose.local_matrices[node][component]);
+            const float from_target =
+                std::abs(pose.local_matrices[node][component] -
+                         glide_midpoint.local_matrices[node][component]);
+            glide_is_intermediate =
+                glide_is_intermediate || (from_bind > 1.0e-4F && from_target > 1.0e-4F);
+        }
+    }
+    if (!glide_is_intermediate)
+    {
+        return fail("first glide frame did not blend between bind and clip poses");
+    }
+
+    pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::glide,
+        0.10, 0.0, 0.0);
+    const auto glide_endpoint = bg3::assets::sample_gltf_animation(
+        mesh, clips.glide, 0.20F, true);
+    if (!pose.success || !glide_endpoint.success)
+    {
+        return fail("glide cross-fade did not reach a stable sampled pose");
+    }
+    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
+    {
+        for (std::size_t component = 0; component < 16U; ++component)
+        {
+            if (std::abs(pose.local_matrices[node][component] -
+                         glide_endpoint.local_matrices[node][component]) > 1.0e-4F)
+            {
+                return fail("completed glide cross-fade did not match the target clip");
+            }
+        }
+    }
+
+    const auto flap_target = bg3::assets::sample_gltf_animation(
+        mesh, clips.flap,
+        static_cast<float>(mesh.animations[clips.flap].duration_seconds * 0.5F),
+        false);
+    pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::flap,
+        0.05, 3.14159265358979323846, 1.0);
+    if (!pose.success || !flap_target.success)
+    {
+        std::cerr << "Flap cross-fade error: " << pose.error << " / "
+                  << flap_target.error << '\n';
+        return fail("phase-locked flap clip could not cross-fade from glide");
+    }
+
+    bool flap_is_intermediate = false;
+    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
+    {
+        for (std::size_t component = 0; component < 16U; ++component)
+        {
+            const float from_glide =
+                std::abs(pose.local_matrices[node][component] -
+                         glide_endpoint.local_matrices[node][component]);
+            const float from_flap =
+                std::abs(pose.local_matrices[node][component] -
+                         flap_target.local_matrices[node][component]);
+            flap_is_intermediate =
+                flap_is_intermediate || (from_glide > 1.0e-4F && from_flap > 1.0e-4F);
+        }
+    }
+    if (!flap_is_intermediate)
+    {
+        return fail("flap state did not cross-fade from the previous glide pose");
+    }
+
+    pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
+        0.10, 0.0, 0.0);
+    if (!pose.success)
+    {
+        return fail("a missing landing clip should fall back to bind pose");
+    }
+    pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
+        0.10, 0.0, 0.0);
+    if (!pose.success)
+    {
+        return fail("missing landing clip cross-fade failed");
+    }
+    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
+    {
+        for (std::size_t component = 0; component < 16U; ++component)
+        {
+            if (std::abs(pose.local_matrices[node][component] -
+                         bind_pose.local_matrices[node][component]) > 1.0e-4F)
+            {
+                return fail("missing semantic clip did not blend fully to bind pose");
+            }
+        }
+    }
+
+    const auto invalid_delta = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::idle,
+        -0.01, 0.0, 0.0);
+    if (invalid_delta.success || invalid_delta.error.empty())
+    {
+        return fail("negative animation delta was not rejected");
+    }
+
+    animator.reset();
+    pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::idle,
+        0.0, 0.0, 0.0);
+    if (!pose.success)
+    {
+        return fail("animator reset did not permit a fresh evaluation");
+    }
+
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -766,6 +965,7 @@ int main()
         test_animation_clip_import_and_sampling() != 0 ||
         test_bind_pose_and_skinning_palette() != 0 ||
         test_prototype_pigeon_asset() != 0 ||
+        test_semantic_flight_animation_crossfades() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
