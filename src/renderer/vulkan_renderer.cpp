@@ -3311,18 +3311,19 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
     meshPrimitives_ = std::move(nextPrimitives);
     staticMeshLoaded_ = true;
 
-    if (!create_mesh_skinning_resources(mesh))
-    {
-        cleanup_static_mesh();
-        destroy_upload_resources();
-        return false;
-    }
-
+    // Ownership has moved to the renderer; upload cleanup must not destroy
+    // these handles if skinning resource creation fails.
     nextVertexBuffer = VK_NULL_HANDLE;
     nextVertexMemory = VK_NULL_HANDLE;
     nextIndexBuffer = VK_NULL_HANDLE;
     nextIndexMemory = VK_NULL_HANDLE;
     nextDescriptorPool = VK_NULL_HANDLE;
+
+    if (!create_mesh_skinning_resources(mesh))
+    {
+        cleanup_static_mesh();
+        return false;
+    }
 
     std::cout << "Uploaded static glTF mesh: "
               << mesh.vertices.size() << " vertices, "
