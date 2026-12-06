@@ -452,6 +452,22 @@ int test_bind_pose_and_skinning_palette()
         return fail("animated joint displacement was not reflected in the skinning palette");
     }
 
+    const Matrix joint_pose_palette = palette.matrices[0];
+    pose.world_matrices[0][12] += 7.0F;
+    palette = bg3::assets::build_gltf_skinning_palette(mesh, 0, pose);
+    if (!palette.success)
+    {
+        std::cerr << "Animated mesh-node palette error: " << palette.error << '\\n';
+        return fail("palette evaluation failed after an independent mesh-node pose change");
+    }
+    for (std::size_t index = 0; index < 16; ++index)
+    {
+        if (!close(palette.matrices[0][index], joint_pose_palette[index]))
+        {
+            return fail("skinning palette incorrectly used the animated mesh-node transform instead of its baked bind transform");
+        }
+    }
+
     mesh.rig_nodes[0].local_matrix[0] = 0.0F;
     const auto singular_pose = bg3::assets::build_gltf_bind_pose(mesh);
     if (!singular_pose.success)
