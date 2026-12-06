@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(BirdGame3
-    VERSION 0.23.0
+    VERSION 0.24.0
     DESCRIPTION "Open-source open-world bird flight and combat game"
     LANGUAGES CXX
 )
