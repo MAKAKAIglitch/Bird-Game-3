@@ -2153,7 +2153,7 @@ void VulkanRenderer::process_event(const SDL_Event& event)
         forceVisualizationEnabled_ = !forceVisualizationEnabled_;
         std::cout << "Aerodynamic force vectors "
                   << (forceVisualizationEnabled_ ? "enabled" : "disabled")
-                  << ".\\n";
+                  << ".\n";
     }
     else if (event.type == SDL_EVENT_KEY_DOWN &&
              event.key.scancode == SDL_SCANCODE_ESCAPE &&
