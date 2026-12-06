@@ -30,6 +30,7 @@ public:
         const simulation::FlightState& state,
         double wingbeat_phase_rad,
         double wingbeat_amount) noexcept;
+    void set_flight_telemetry(const simulation::AeroTelemetry& telemetry) noexcept;
     void notify_window_resized() noexcept;
     void wait_idle() noexcept;
 
@@ -46,6 +47,8 @@ private:
     bool create_render_pass();
     bool create_graphics_pipeline();
     bool create_debug_vertex_buffer();
+    bool create_force_vertex_buffers();
+    bool update_force_vertex_buffer(std::uint32_t frame_index);
     bool create_framebuffers();
     bool create_command_pool();
     bool create_command_buffers();
@@ -62,6 +65,7 @@ private:
 
     void cleanup_graphics_pipeline() noexcept;
     void cleanup_debug_geometry() noexcept;
+    void cleanup_force_vertex_buffers() noexcept;
     void cleanup_depth_resources() noexcept;
     void cleanup_swapchain() noexcept;
     void cleanup() noexcept;
@@ -93,6 +97,13 @@ private:
     VkBuffer debugVertexBuffer_ = VK_NULL_HANDLE;
     VkDeviceMemory debugVertexMemory_ = VK_NULL_HANDLE;
     std::uint32_t debugVertexCount_ = 0;
+    std::array<VkBuffer, kFramesInFlight> forceVertexBuffers_{};
+    std::array<VkDeviceMemory, kFramesInFlight> forceVertexMemories_{};
+    std::array<bool, kFramesInFlight> forceVertexMemoryCoherent_{};
+    std::array<std::uint32_t, kFramesInFlight> forceVertexCounts_{};
+    simulation::AeroTelemetry flightTelemetry_{};
+    bool hasFlightTelemetry_ = false;
+    bool forceVisualizationEnabled_ = true;
     std::uint32_t birdFirstVertex_ = 0;
     std::uint32_t birdBodyVertexCount_ = 0;
     std::uint32_t leftWingFirstVertex_ = 0;
