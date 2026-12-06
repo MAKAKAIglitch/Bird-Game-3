@@ -48,7 +48,7 @@ The repository currently contains:
 - The first glTF animation clip is treated as one complete wingbeat cycle and phase-locked to the 6 Hz fixed-step flight simulation; visual blend-in/blend-out returns the wings to bind pose when Space is released.
 - An original CC0 low-poly pigeon prototype is bundled at `assets/prototype_pigeon.gltf`: 1,876 vertices, 2,960 triangles, four material groups, five joints, and a symmetric wing-flap clip.
 - glTF metallic-roughness material factors, base-color factors, alpha masks, base-color PNG/JPEG maps, and metallic-roughness PNG/JPEG maps.
-- Optional in-game static mesh loading through `birdgame --model path/to/bird.glb`, including Vulkan indexed rendering.
+- Optional in-game static or skinned glTF loading through `birdgame --model path/to/bird.glb`, including Vulkan indexed rendering and four-influence vertex skinning.
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, debug-wing, debug-force, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
 
