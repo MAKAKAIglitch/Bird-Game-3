@@ -21,6 +21,7 @@ public:
 
     bool initialize();
     bool draw_frame();
+    void notify_window_resized() noexcept;
     void wait_idle() noexcept;
 
 private:
@@ -70,5 +71,6 @@ private:
     std::vector<VkFence> imagesInFlight_;
     std::uint32_t currentFrame_ = 0;
     bool initialized_ = false;
+    bool framebufferResized_ = false;
 };
 } // namespace bg3
