@@ -1281,7 +1281,7 @@ bool VulkanRenderer::create_debug_vertex_buffer()
     debugVertexCount_ = static_cast<std::uint32_t>(vertices.size());
     if (birdFirstVertex > debugVertexCount_)
     {
-        std::cerr << "Bird debug geometry starts beyond the vertex buffer.\\n";
+        std::cerr << "Bird debug geometry starts beyond the vertex buffer.\n";
         cleanup_debug_geometry();
         return false;
     }
