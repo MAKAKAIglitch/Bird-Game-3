@@ -191,6 +191,49 @@ int test_ground_contact_takeoff_and_landing()
     return 0;
 }
 
+int test_ground_driving_and_steering()
+{
+    FlightEnvironment environment{};
+    environment.ground_plane_enabled = true;
+    FlightParameters parameters{};
+    FlightState state{};
+    state.position_m.z = parameters.ground_clearance_m;
+    state.velocity_mps = {1.0, 0.0, 0.0};
+    state.grounded = true;
+
+    FlightControl control{};
+    control.ground_throttle = 1.0;
+    control.ground_steer = 1.0;
+    if (!step_flight(state, environment, parameters, control, 0.1))
+        return fail("ground driving test: forward/steer step failed");
+    if (!state.grounded ||
+        !(state.velocity_mps.x > 1.0) ||
+        !(state.orientation.yaw_rad > 0.0))
+        return fail("ground driving test: throttle did not accelerate and steering did not turn");
+    if (!nearly_equal(state.orientation.pitch_rad, 0.0) ||
+        !nearly_equal(state.orientation.roll_rad, 0.0))
+        return fail("ground driving test: bird should remain upright while taxiing");
+
+    const double forward_speed = state.velocity_mps.x;
+    const double yaw_after_turn = state.orientation.yaw_rad;
+    control.ground_throttle = -1.0;
+    control.ground_steer = -1.0;
+    if (!step_flight(state, environment, parameters, control, 0.1))
+        return fail("ground driving test: reverse/steer step failed");
+    if (!(state.velocity_mps.x < forward_speed) ||
+        !(state.orientation.yaw_rad < yaw_after_turn))
+        return fail("ground driving test: reverse input or opposite steering had no effect");
+
+    control.ground_throttle = std::numeric_limits<double>::quiet_NaN();
+    const FlightState before = state;
+    if (step_flight(state, environment, parameters, control, 1.0 / 120.0))
+        return fail("ground driving test: non-finite throttle was accepted");
+    if (!nearly_equal(state.position_m.x, before.position_m.x) ||
+        !nearly_equal(state.orientation.yaw_rad, before.orientation.yaw_rad))
+        return fail("ground driving test: invalid throttle modified flight state");
+    return 0;
+}
+
 int test_stall_and_invalid_delta()
 {
     FlightState state{};
@@ -224,6 +267,7 @@ int main()
         test_wingbeat_thrust() != 0 ||
         test_fixed_step_integration() != 0 ||
         test_ground_contact_takeoff_and_landing() != 0 ||
+        test_ground_driving_and_steering() != 0 ||
         test_control_torque_and_invalid_parameters() != 0 ||
         test_stall_and_invalid_delta() != 0)
     {
