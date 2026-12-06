@@ -90,11 +90,15 @@ Run the Vulkan debug scene:
 
     ./build/birdgame
 
-Run with the repository's embedded test triangle:
+Run with the repository's embedded material test triangle:
 
     ./build/birdgame --model tests/assets/material_triangle.gltf
 
-Run with another static glTF/GLB mesh:
+Run the original rigged low-poly pigeon prototype (five joints and a synchronized flap clip):
+
+    ./build/birdgame --model assets/prototype_pigeon.gltf
+
+Run with another static or skinned glTF/GLB mesh:
 
     ./build/birdgame --model path/to/bird.glb
 
