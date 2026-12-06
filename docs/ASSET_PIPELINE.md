@@ -65,12 +65,14 @@ For a player bird, aim for:
 
 These are quality targets, not requirements for every environment asset.
 
-## Procedural leg IK foundation
+## Procedural leg IK and articulated feet
 
-The runtime includes a small, dependency-free two-bone solver in `src/animation/leg_ik.hpp`. It solves hip, knee, and ankle pitch for a target in the forward/up plane, supports mirrored bend direction for left/right legs, aligns the foot to a requested ground pitch, clamps unreachable targets, and rejects non-finite or degenerate inputs. The solver is covered by `birdgame_leg_ik_tests`.
+The bundled pigeon rig now contains eleven skin joints: the original seven plus left/right knee and ankle joints. The feet primitive has 144 vertices; 72 vertices per side are weighted to the corresponding ankle joint. Four inverse-bind matrices were added for the new joints, preserving the bind pose.
 
-This is deliberately a foundation rather than a claimed finished character feature: the bundled pigeon still has one rigid leg segment per side and its current seven-joint skin does not contain knee or ankle nodes. The solver is not yet applied to the rendered rig, and terrain sampling/foot contact remain future work.
+During the `ground_walk` semantic role, the animator runs the dependency-free two-bone sagittal solver for each leg, drives hip/knee/ankle rotations from the signed gait phase, rebuilds local and world rig transforms, and sends the resulting pose through the existing GPU skinning palette path. The gait uses a small forward stride and swing-phase foot clearance. This is a procedural flat-ground gait, not terrain-aware foot placement: foot locking, uneven-ground sampling, and full stance dynamics remain future work.
 
+The solver is covered by `birdgame_leg_ik_tests`; the bundled asset test also checks the eleven-joint hierarchy, foot weights, bind-pose palettes, and runtime IK pose generation.
+ 
 ## Feather detail and performance
 
 Use detail where it is visible:
