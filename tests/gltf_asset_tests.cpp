@@ -775,46 +775,13 @@ int test_semantic_flight_animation_crossfades()
         return fail("semantic animation fixture could not be imported");
     }
 
-    bg3::assets::GltfMeshData mesh = imported.mesh;
-    mesh.animations[0].name = "pigeon_flap_cycle";
-
-    bg3::assets::GltfAnimationClip glide_clip = mesh.animations[0];
-    glide_clip.name = "pigeon_glide_loop";
-    for (bg3::assets::GltfAnimationChannel& channel : glide_clip.channels)
-    {
-        if (channel.path == bg3::assets::GltfAnimationPath::rotation &&
-            channel.components == 4U)
-        {
-            for (std::size_t key = 0; key < channel.values.size() / 4U; ++key)
-            {
-                channel.values[key * 4U + 0U] = 0.0F;
-                channel.values[key * 4U + 1U] = 0.0F;
-                channel.values[key * 4U + 2U] = 0.38268343F;
-                channel.values[key * 4U + 3U] = 0.92387953F;
-            }
-        }
-    }
-    mesh.animations.push_back(glide_clip);
-
-    bg3::assets::GltfAnimationClip stall_clip = glide_clip;
-    stall_clip.name = "pigeon_stall_loop";
-    mesh.animations.push_back(stall_clip);
-
-    bg3::assets::GltfAnimationClip takeoff_clip = glide_clip;
-    takeoff_clip.name = "pigeon_takeoff";
-    mesh.animations.push_back(takeoff_clip);
-
-    bg3::assets::GltfAnimationClip landing_clip = glide_clip;
-    landing_clip.name = "pigeon_landing";
-    mesh.animations.push_back(landing_clip);
-
+    const bg3::assets::GltfMeshData& mesh = imported.mesh;
     const bg3::assets::GltfFlightAnimationClips clips =
         bg3::assets::discover_gltf_flight_animation_clips(mesh);
-    if (clips.flap != 0U || clips.glide != 1U || clips.stall != 2U ||
-        clips.takeoff != 3U || clips.landing != 4U ||
-        clips.idle != bg3::assets::kNoGltfAnimation)
+    if (clips.idle != 1U || clips.flap != 0U || clips.glide != 2U ||
+        clips.stall != 3U || clips.takeoff != 4U || clips.landing != 5U)
     {
-        return fail("semantic clip discovery did not match prefixed clip names");
+        return fail("semantic animator did not discover the six bundled clips");
     }
 
     const auto bind_pose = bg3::assets::build_gltf_bind_pose(mesh);
@@ -824,67 +791,72 @@ int test_semantic_flight_animation_crossfades()
         return fail("semantic animator bind pose could not be evaluated");
     }
 
+    const auto same_pose = [](const bg3::assets::GltfAnimationPoseResult& first,
+                              const bg3::assets::GltfAnimationPoseResult& second)
+    {
+        if (first.local_matrices.size() != second.local_matrices.size())
+        {
+            return false;
+        }
+        for (std::size_t node = 0; node < first.local_matrices.size(); ++node)
+        {
+            for (std::size_t component = 0; component < 16U; ++component)
+            {
+                if (std::abs(first.local_matrices[node][component] -
+                             second.local_matrices[node][component]) > 1.0e-4F)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    const auto is_intermediate = [&same_pose](
+        const bg3::assets::GltfAnimationPoseResult& current,
+        const bg3::assets::GltfAnimationPoseResult& from,
+        const bg3::assets::GltfAnimationPoseResult& to)
+    {
+        return !same_pose(current, from) && !same_pose(current, to);
+    };
+
     bg3::assets::GltfFlightAnimator animator(clips);
     auto pose = animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::idle,
-        0.20, 0.0, 0.0);
+        0.10, 0.0, 0.0);
     if (!pose.success)
     {
         std::cerr << "Idle animation error: " << pose.error << '\n';
-        return fail("missing idle clip should resolve cleanly to the bind pose");
+        return fail("bundled idle clip could not be evaluated");
+    }
+    pose = animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::idle,
+        0.10, 0.0, 0.0);
+    const auto idle_target =
+        bg3::assets::sample_gltf_animation(mesh, clips.idle, 0.20F, true);
+    if (!pose.success || !idle_target.success || !same_pose(pose, idle_target))
+    {
+        return fail("idle clip did not finish its bind-pose cross-fade");
     }
 
     pose = animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::glide,
         0.10, 0.0, 0.0);
-    const auto glide_midpoint = bg3::assets::sample_gltf_animation(
-        mesh, clips.glide, 0.10F, true);
-    if (!pose.success || !glide_midpoint.success)
+    const auto glide_midpoint =
+        bg3::assets::sample_gltf_animation(mesh, clips.glide, 0.10F, true);
+    if (!pose.success || !glide_midpoint.success ||
+        !is_intermediate(pose, idle_target, glide_midpoint))
     {
-        std::cerr << "Glide cross-fade error: " << pose.error << " / "
-                  << glide_midpoint.error << '\n';
-        return fail("glide clip could not be sampled during a cross-fade");
-    }
-
-    bool glide_is_intermediate = false;
-    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
-    {
-        for (std::size_t component = 0; component < 16U; ++component)
-        {
-            const float from_bind =
-                std::abs(pose.local_matrices[node][component] -
-                         bind_pose.local_matrices[node][component]);
-            const float from_target =
-                std::abs(pose.local_matrices[node][component] -
-                         glide_midpoint.local_matrices[node][component]);
-            glide_is_intermediate =
-                glide_is_intermediate || (from_bind > 1.0e-4F && from_target > 1.0e-4F);
-        }
-    }
-    if (!glide_is_intermediate)
-    {
-        return fail("first glide frame did not blend between bind and clip poses");
+        return fail("glide clip did not cross-fade from the last idle pose");
     }
 
     pose = animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::glide,
         0.10, 0.0, 0.0);
-    const auto glide_endpoint = bg3::assets::sample_gltf_animation(
-        mesh, clips.glide, 0.20F, true);
-    if (!pose.success || !glide_endpoint.success)
+    const auto glide_endpoint =
+        bg3::assets::sample_gltf_animation(mesh, clips.glide, 0.20F, true);
+    if (!pose.success || !glide_endpoint.success || !same_pose(pose, glide_endpoint))
     {
-        return fail("glide cross-fade did not reach a stable sampled pose");
-    }
-    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
-    {
-        for (std::size_t component = 0; component < 16U; ++component)
-        {
-            if (std::abs(pose.local_matrices[node][component] -
-                         glide_endpoint.local_matrices[node][component]) > 1.0e-4F)
-            {
-                return fail("completed glide cross-fade did not match the target clip");
-            }
-        }
+        return fail("glide cross-fade did not reach the sampled target pose");
     }
 
     const auto flap_target = bg3::assets::sample_gltf_animation(
@@ -894,36 +866,70 @@ int test_semantic_flight_animation_crossfades()
     pose = animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::flap,
         0.05, 3.14159265358979323846, 1.0);
-    if (!pose.success || !flap_target.success)
+    if (!pose.success || !flap_target.success ||
+        !is_intermediate(pose, glide_endpoint, flap_target))
     {
-        std::cerr << "Flap cross-fade error: " << pose.error << " / "
-                  << flap_target.error << '\n';
-        return fail("phase-locked flap clip could not cross-fade from glide");
+        return fail("phase-locked flap clip did not cross-fade from glide");
     }
 
-    bool flap_is_intermediate = false;
-    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
+    bg3::assets::GltfFlightAnimator one_shot_animator(clips);
+    pose = one_shot_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::takeoff,
+        0.10, 0.0, 0.0);
+    pose = one_shot_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::takeoff,
+        0.10, 0.0, 0.0);
+    if (!pose.success)
     {
-        for (std::size_t component = 0; component < 16U; ++component)
+        return fail("takeoff clip did not begin playing");
+    }
+    for (int step = 0; step < 8; ++step)
+    {
+        pose = one_shot_animator.update(
+            mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::takeoff,
+            0.10, 0.0, 0.0);
+        if (!pose.success)
         {
-            const float from_glide =
-                std::abs(pose.local_matrices[node][component] -
-                         glide_endpoint.local_matrices[node][component]);
-            const float from_flap =
-                std::abs(pose.local_matrices[node][component] -
-                         flap_target.local_matrices[node][component]);
-            flap_is_intermediate =
-                flap_is_intermediate || (from_glide > 1.0e-4F && from_flap > 1.0e-4F);
+            return fail("takeoff clip failed before reaching its final pose");
         }
     }
-    if (!flap_is_intermediate)
+    const auto takeoff_endpoint =
+        bg3::assets::sample_gltf_animation(mesh, clips.takeoff, 1.0F, false);
+    if (!pose.success || !takeoff_endpoint.success || !same_pose(pose, takeoff_endpoint))
     {
-        return fail("flap state did not cross-fade from the previous glide pose");
+        return fail("takeoff clip did not hold its final one-shot pose");
+    }
+    const auto held_takeoff = one_shot_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::takeoff,
+        0.10, 0.0, 0.0);
+    if (!held_takeoff.success || !same_pose(held_takeoff, takeoff_endpoint))
+    {
+        return fail("takeoff clip looped instead of holding its final pose");
+    }
+
+    bg3::assets::GltfFlightAnimator landing_animator(clips);
+    pose = landing_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
+        0.10, 0.0, 0.0);
+    for (int step = 0; step < 9; ++step)
+    {
+        pose = landing_animator.update(
+            mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
+            0.10, 0.0, 0.0);
+    }
+    const auto landing_endpoint =
+        bg3::assets::sample_gltf_animation(mesh, clips.landing, 1.0F, false);
+    if (!pose.success || !landing_endpoint.success || !same_pose(pose, landing_endpoint))
+    {
+        return fail("landing clip did not hold its final one-shot pose");
     }
 
     bg3::assets::GltfFlightAnimationClips without_landing = clips;
     without_landing.landing = bg3::assets::kNoGltfAnimation;
     bg3::assets::GltfFlightAnimator missing_clip_animator(without_landing);
+    pose = missing_clip_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::flap,
+        0.10, 3.14159265358979323846, 1.0);
     pose = missing_clip_animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::flap,
         0.10, 3.14159265358979323846, 1.0);
@@ -934,27 +940,12 @@ int test_semantic_flight_animation_crossfades()
     pose = missing_clip_animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
         0.10, 0.0, 0.0);
-    if (!pose.success)
-    {
-        return fail("a missing landing clip should fall back to bind pose");
-    }
     pose = missing_clip_animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
         0.10, 0.0, 0.0);
-    if (!pose.success)
+    if (!pose.success || !same_pose(pose, bind_pose))
     {
-        return fail("missing landing clip cross-fade failed");
-    }
-    for (std::size_t node = 0; node < mesh.rig_nodes.size(); ++node)
-    {
-        for (std::size_t component = 0; component < 16U; ++component)
-        {
-            if (std::abs(pose.local_matrices[node][component] -
-                         bind_pose.local_matrices[node][component]) > 1.0e-4F)
-            {
-                return fail("missing semantic clip did not blend fully to bind pose");
-            }
-        }
+        return fail("missing landing clip did not cross-fade fully to bind pose");
     }
 
     const auto invalid_delta = animator.update(
