@@ -104,9 +104,19 @@ int run_application(const std::filesystem::path* model_path)
         }
         else
         {
-            std::cout << "Rendering the Bird Game 3 flight sandbox.\n"
-                         "Optional model loading: birdgame --model path/to/bird.glb\n"
-                         "Flight: Space flap, arrows pitch/bank, Q/E yaw. "
+            if (model_path == nullptr)
+            {
+                std::cout << "Rendering the Bird Game 3 flight sandbox with the "
+                             "procedural wireframe bird.\n"
+                             "Flight: Space flap, arrows pitch/bank, Q/E yaw.\n";
+            }
+            else
+            {
+                std::cout << "Rendering a static glTF mesh. The whole mesh follows "
+                             "flight position and orientation; skeletal wing "
+                             "animation is not implemented yet.\n";
+            }
+            std::cout << "Model loading: birdgame --model path/to/bird.glb\n"
                          "Camera: WASD move, R/F vertical, Shift boost, "
                          "hold right mouse to look, Escape releases mouse. "
                          "V toggles aerodynamic force vectors.\n";
