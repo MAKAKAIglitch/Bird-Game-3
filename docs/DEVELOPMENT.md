@@ -88,7 +88,7 @@ Run the Vulkan debug scene:
 
     ./build/birdgame
 
-It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a controllable wireframe bird placeholder. Flight controls: hold Space for average wingbeat thrust and procedural wing flapping, Up/Down for pitch, Left/Right for roll, and Q/E for yaw. Camera controls: WASD to move, R/F vertically, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Resize the window to exercise swapchain recreation; close the window to exit.
+It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a controllable wireframe bird placeholder. Flight controls: hold Space for average wingbeat thrust and procedural wing flapping, Up/Down for pitch, Left/Right for roll, and Q/E for yaw. Camera controls: WASD to move, R/F vertically, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Press V to toggle in-scene Lift, Drag, Thrust, and Weight vectors. Resize the window to exercise swapchain recreation; close the window to exit.
 
 ## Windows
 
