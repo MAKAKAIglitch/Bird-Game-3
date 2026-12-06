@@ -65,7 +65,7 @@ The simulation library has no SDL, Vulkan, or Jolt dependency. Its aerodynamic, 
 
 ## Asset pipeline
 
-The initial model interchange format is glTF 2.0 / GLB. The command-line inspector uses cgltf 1.15 (MIT) to parse documents and validate referenced buffers. It reports mesh, primitive, vertex-attribute, material, texture, image, skin, joint, and animation-channel counts. External resource URIs are restricted to the model directory; remote paths and directory traversal are rejected. The inspector does not yet decode images, upload GPU resources, render meshes, or prove asset licensing. See [ASSET_PIPELINE.md](ASSET_PIPELINE.md).
+The initial model interchange format is glTF 2.0 / GLB. The command-line inspector uses cgltf 1.15 (MIT) to parse documents and validate referenced buffers. It reports mesh, primitive, vertex-attribute, material, texture, image, skin, joint, and animation-channel counts. A CPU runtime geometry importer loads the active scene, bakes node transforms, flattens triangle lists/strips/fans, generates missing normals, and converts glTF Y-up coordinates into the game Z-up coordinate system. External buffer URIs are restricted to the model directory; remote paths and directory traversal are rejected. Runtime material/texture decoding, GPU upload, skeletal animation, and morph targets remain unfinished. See [ASSET_PIPELINE.md](ASSET_PIPELINE.md).
 
 ## CPU and SIMD strategy
 
