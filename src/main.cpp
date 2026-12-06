@@ -4,6 +4,7 @@
 #include "platform/cpu_features.hpp"
 #include "renderer/vulkan_renderer.hpp"
 #include "simulation/flight_sandbox.hpp"
+#include "simulation/flight_animation_state.hpp"
 
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
@@ -21,7 +22,7 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.14.0";
+constexpr std::string_view kVersion = "0.15.0";
 
 void print_cpu_features()
 {
@@ -55,6 +56,7 @@ int run_self_test()
 bool update_model_skinning(
     bg3::VulkanRenderer& renderer,
     const bg3::assets::GltfMeshData& model,
+    bg3::simulation::FlightAnimationState animation_state,
     double wingbeat_phase_rad,
     double wingbeat_amount)
 {
@@ -86,7 +88,8 @@ bool update_model_skinning(
     }
     bg3::assets::GltfAnimationPoseResult pose = bind_pose;
 
-    if (!model.animations.empty() &&
+    if (animation_state == bg3::simulation::FlightAnimationState::flapping &&
+        !model.animations.empty() &&
         model.animations[0].duration_seconds > 0.0F &&
         wingbeat_amount > 0.0)
     {
@@ -228,6 +231,9 @@ int run_application(const std::filesystem::path* model_path)
                          "V toggles aerodynamic force vectors.\n";
 
             bg3::simulation::FlightSandbox flight;
+            bg3::simulation::FlightAnimationStateController animation_state_controller;
+            bg3::simulation::FlightAnimationState animation_state =
+                bg3::simulation::FlightAnimationState::idle;
             renderer.set_bird_state(
                 flight.interpolated_state(),
                 flight.interpolated_wingbeat_phase_rad(),
@@ -293,6 +299,9 @@ int run_application(const std::filesystem::path* model_path)
                     }
                     else
                     {
+                        animation_state = animation_state_controller.update(
+                            flight.telemetry(),
+                            flight.interpolated_wingbeat_amount());
                         renderer.set_bird_state(
                             flight.interpolated_state(),
                             flight.interpolated_wingbeat_phase_rad(),
@@ -308,6 +317,7 @@ int run_application(const std::filesystem::path* model_path)
                     if (!update_model_skinning(
                             renderer,
                             loaded_model,
+                            animation_state,
                             flight.interpolated_wingbeat_phase_rad(),
                             flight.interpolated_wingbeat_amount()))
                     {
@@ -329,7 +339,7 @@ int run_application(const std::filesystem::path* model_path)
                           << " | Alt " << flightState.position_m.z << " m"
                           << " | AoA " << telemetry.angle_of_attack_rad * kRadiansToDegrees
                           << " deg"
-                          << (telemetry.stalled ? " | STALL" : "");
+                          << " | " << bg3::simulation::flight_animation_state_name(animation_state);
 
                     if (!SDL_SetWindowTitle(window, title.str().c_str()))
                     {
