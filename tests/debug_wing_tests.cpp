@@ -1,6 +1,7 @@
 #include "renderer/debug_wing.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <limits>
 
