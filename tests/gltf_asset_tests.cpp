@@ -586,7 +586,8 @@ int test_bind_pose_and_skinning_palette()
 int test_prototype_pigeon_asset()
 {
     const std::filesystem::path fixture =
-        std::filesystem::path(BG3_TEST_ASSET_DIR) / "prototype_pigeon.gltf";
+        std::filesystem::path(BG3_TEST_PROJECT_DIR) /
+        "assets" / "prototype_pigeon.gltf";
     const bg3::assets::GltfAssetResult inspected =
         bg3::assets::inspect_gltf_asset(fixture);
     if (!inspected.success ||
