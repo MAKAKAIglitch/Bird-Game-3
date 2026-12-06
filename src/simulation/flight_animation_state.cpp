@@ -15,7 +15,10 @@ constexpr double kIdleExitAirspeedMps = 1.6;
 
 FlightAnimationState FlightAnimationStateController::update(
     const AeroTelemetry& telemetry,
-    double wingbeat_amount) noexcept
+    double wingbeat_amount,
+    bool grounded,
+    FlightContactEvent contact_event,
+    bool one_shot_finished) noexcept
 {
     const double safe_wingbeat = std::isfinite(wingbeat_amount)
         ? std::clamp(wingbeat_amount, 0.0, 1.0)
@@ -23,6 +26,30 @@ FlightAnimationState FlightAnimationStateController::update(
     const double safe_airspeed = std::isfinite(telemetry.airspeed_mps)
         ? std::max(telemetry.airspeed_mps, 0.0)
         : 0.0;
+
+    if (contact_event == FlightContactEvent::takeoff)
+    {
+        state_ = FlightAnimationState::takeoff;
+        return state_;
+    }
+    if (contact_event == FlightContactEvent::landing)
+    {
+        state_ = FlightAnimationState::landing;
+        return state_;
+    }
+
+    if ((state_ == FlightAnimationState::takeoff ||
+         state_ == FlightAnimationState::landing) &&
+        !one_shot_finished)
+    {
+        return state_;
+    }
+
+    if (grounded)
+    {
+        state_ = FlightAnimationState::idle;
+        return state_;
+    }
 
     if (telemetry.stalled)
     {
@@ -72,6 +99,10 @@ const char* flight_animation_state_name(FlightAnimationState state) noexcept
         return "GLIDE";
     case FlightAnimationState::stalled:
         return "STALL";
+    case FlightAnimationState::takeoff:
+        return "TAKEOFF";
+    case FlightAnimationState::landing:
+        return "LANDING";
     }
     return "UNKNOWN";
 }
