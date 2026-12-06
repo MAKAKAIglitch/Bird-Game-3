@@ -9,7 +9,7 @@ The initial asset pipeline uses **glTF 2.0**:
 - The model inspector parses mesh primitives, vertex attributes, materials, textures, image references, nodes, skins, joints, and animation channels. A first CPU runtime importer also flattens the active scene's triangle lists, strips, and fans, bakes node transforms, converts glTF Y-up coordinates to game Z-up, and generates normals when they are absent.
 - The inspector validates buffer data and the glTF document structure. It reports required glTF extensions that the game runtime does not decode yet. It does not decode image pixels, render the model, judge topology quality, or prove that the asset is legally reusable.
 
-The parser is cgltf 1.15 (MIT), pinned in CMake. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+The parser is cgltf 1.15 (MIT), and PNG/JPEG decoding uses stb_image pinned to an immutable upstream commit (MIT option); both are fetched by CMake. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Inspect a contribution
 
@@ -65,7 +65,7 @@ For the first player bird, the asset pipeline will standardize the bird's forwar
 
 The asset inspector never executes model content. It restricts external buffer and image URIs to local files inside the model's directory, resolves symlinks before accepting them, rejects remote URLs and path traversal, and applies conservative file-size limits. Embedded data is bounded by the model-file size limit.
 
-Image payloads are inventoried but not decoded yet. The runtime geometry loader validates external buffer paths against the model directory; texture loading must use the same restriction when implemented.
+External image URIs are percent-decoded, canonicalized, and restricted to the model directory; remote paths and directory traversal are rejected. The runtime importer limits each compressed image to 64 MiB, total compressed textures to 256 MiB, total decoded RGBA8 textures to 256 MiB, and dimensions to 8192 × 8192. Only PNG and JPEG signatures are accepted.
 
 ## Licensing and provenance
 
