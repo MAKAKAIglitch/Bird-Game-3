@@ -2,9 +2,9 @@
 
 ## Current state
 
-The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and draws an initial depth-tested line-list debug scene containing a ground grid, world axes, and a wireframe bird placeholder. A free-fly camera supports WASD, vertical movement, boost, and right-mouse look. The shader sources are compiled to SPIR-V during the build. Swapchain recreation rebuilds format-dependent pipeline resources.
+The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and draws an initial depth-tested line-list debug scene containing a ground grid, world axes, and a wireframe bird placeholder. A free-fly camera supports WASD movement, R/F vertical movement, Shift boost, and right-mouse look. The camera follows the bird's translational movement. The shader sources are compiled to SPIR-V during the build. Swapchain recreation rebuilds format-dependent pipeline resources.
 
-A dependency-free aerodynamic module and bounded fixed-step clock have separate unit tests. They are not yet connected to a rendered bird or the application loop. The cgltf-based asset inspector can validate glTF/GLB structure and report meshes, materials, skinning, and animation data, but it does not render or decode image payloads. There is no imported 3D model or playable bird yet; the visible bird is only debug line geometry. Jolt Physics is fetched and linked as the future rigid-body/collision dependency; its runtime integration is pending.
+A dependency-free aerodynamic model runs through a 120 Hz fixed-step `FlightSandbox` in the application loop. Keyboard controls drive wingbeat thrust and pitch/roll/yaw torques, and interpolated position/orientation are applied to the wireframe bird placeholder. The flight sandbox has its own tests for control bounds, simulation advancement, frame-rate independence, and interpolation. The placeholder has no articulated wing animation yet. The cgltf-based asset inspector can validate glTF/GLB structure and report meshes, materials, skinning, and animation data, but it does not render or decode image payloads. There is no imported 3D model or playable bird yet; the visible bird is only debug line geometry. Jolt Physics is fetched and linked as the future rigid-body/collision dependency; its runtime integration is pending.
 
 ## Requirements
 
@@ -88,7 +88,7 @@ Run the Vulkan debug scene:
 
     ./build/birdgame
 
-It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a wireframe bird placeholder. Use WASD to move, Space/Ctrl for vertical movement, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Resize the window to exercise swapchain recreation; close the window to exit.
+It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a controllable wireframe bird placeholder. Flight controls: hold Space for average wingbeat thrust, Up/Down for pitch, Left/Right for roll, and Q/E for yaw. Camera controls: WASD to move, R/F vertically, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Resize the window to exercise swapchain recreation; close the window to exit.
 
 ## Windows
 
