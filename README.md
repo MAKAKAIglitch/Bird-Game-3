@@ -93,7 +93,7 @@ Dependencies are fetched at configure time from their official upstream reposito
 
 Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Model contribution requirements: [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
 
-On Windows, after installing Visual Studio 2022 with the C++ workload, CMake, Git, and the Vulkan SDK, run `run.bat` from the repository root. It builds the game in Release mode and starts it; extra command-line arguments are passed to the game.
+On Windows, after installing Visual Studio 2022 with the C++ workload, CMake, Git, and the Vulkan SDK, run `run.bat` from the repository root. It builds the game in Release mode into `build-win-msvc/` and starts it. The launcher keeps the terminal open after exit so errors remain visible; set `BG3_NO_PAUSE=1` to disable the final pause. Extra command-line arguments are passed to the game.
 
 A successful Linux Release run in [GitHub Actions](https://github.com/MAKAKAIglitch/Bird-Game-3/actions) also publishes a `bird-game-3-linux-x86_64` artifact containing the executable, compiled shaders, and the CC0 prototype pigeon. Artifacts are retained for seven days; see the development guide for download steps and runtime requirements.
 
