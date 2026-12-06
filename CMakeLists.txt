@@ -25,6 +25,15 @@ if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
         SOURCE_SUBDIR _bg3_no_cmake
     )
     FetchContent_MakeAvailable(cgltf)
+
+    # stb_image is public domain or MIT; pin an immutable upstream commit.
+    FetchContent_Declare(
+        stb
+        GIT_REPOSITORY https://github.com/nothings/stb.git
+        GIT_TAG 6b5799bae8a1fe3792691ef4b72ae26434c3e799
+        SOURCE_SUBDIR _bg3_no_cmake
+    )
+    FetchContent_MakeAvailable(stb)
 endif()
 
 if(BG3_BUILD_GAME)
@@ -121,6 +130,7 @@ endif()
 if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
     add_library(bg3_assets STATIC
         src/assets/cgltf_impl.cpp
+        src/assets/stb_image_impl.cpp
         src/assets/gltf_asset.cpp
     )
     target_include_directories(bg3_assets PUBLIC
@@ -128,6 +138,7 @@ if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
     )
     target_include_directories(bg3_assets SYSTEM PRIVATE
         ${cgltf_SOURCE_DIR}
+        ${stb_SOURCE_DIR}
     )
     target_compile_features(bg3_assets PUBLIC cxx_std_20)
 
