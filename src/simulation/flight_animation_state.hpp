@@ -18,8 +18,8 @@ enum class FlightAnimationState : std::uint8_t
 };
 
 // Chooses a semantic animation state from aerodynamic telemetry and the
-// smoothed visual wingbeat envelope. Threshold hysteresis prevents flicker
-// when airspeed or wingbeat amplitude sits near a boundary.
+// smoothed visual wingbeat envelope and signed/absolute ground speed. Threshold
+// hysteresis prevents flicker near flight and ground-locomotion boundaries.
 class FlightAnimationStateController
 {
 public:
@@ -29,7 +29,7 @@ public:
         bool grounded = false,
         FlightContactEvent contact_event = FlightContactEvent::none,
         bool one_shot_finished = true,
-        bool ground_moving = false) noexcept;
+        double ground_speed_mps = 0.0) noexcept;
 
     [[nodiscard]] FlightAnimationState state() const noexcept;
     void reset() noexcept;
