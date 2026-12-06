@@ -115,7 +115,3 @@ Please keep discussions constructive and follow the [Code of Conduct](CODE_OF_CO
 
 Bird Game 3 is an experimental community project. Features, engine choices, performance targets, and schedules may change as prototypes are tested. No third-party model, texture, sound, or source-code asset is assumed to be freely reusable merely because it is publicly downloadable.
 
-
-## Skeletal asset import
-
-The CPU glTF importer preserves rig-node hierarchy, skin joint references, inverse bind matrices, and four JOINTS_0/WEIGHTS_0 influences per vertex. GPU vertex deformation and animation playback are not implemented yet; the current Vulkan mesh path remains static.
