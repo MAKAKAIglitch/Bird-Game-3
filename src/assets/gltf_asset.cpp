@@ -2399,4 +2399,487 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
     return result;
 }
 
+GltfAnimationPoseResult sample_gltf_animation(
+    const GltfMeshData& mesh,
+    std::size_t animation_index,
+    float time_seconds,
+    bool loop)
+{
+    GltfAnimationPoseResult result{};
+    const auto fail = [&result](std::string message)
+    {
+        result.local_matrices.clear();
+        result.world_matrices.clear();
+        result.error = std::move(message);
+        return result;
+    };
+
+    if (animation_index >= mesh.animations.size())
+    {
+        return fail("Animation index is outside the imported clip list.");
+    }
+    if (!std::isfinite(time_seconds))
+    {
+        return fail("Animation sample time must be finite.");
+    }
+
+    const GltfAnimationClip& clip = mesh.animations[animation_index];
+    if (!std::isfinite(clip.duration_seconds) || clip.duration_seconds < 0.0F)
+    {
+        return fail("Animation clip has an invalid duration.");
+    }
+
+    const std::size_t node_count = mesh.rig_nodes.size();
+    if (node_count >= kNoGltfNode)
+    {
+        return fail("Rig node count exceeds the supported pose index range.");
+    }
+
+    float sample_time = time_seconds;
+    if (loop && clip.duration_seconds > 0.0F)
+    {
+        sample_time = std::fmod(sample_time, clip.duration_seconds);
+        if (sample_time < 0.0F)
+        {
+            sample_time += clip.duration_seconds;
+        }
+    }
+
+    std::vector<std::array<float, 3>> translations(node_count);
+    std::vector<std::array<float, 4>> rotations(node_count);
+    std::vector<std::array<float, 3>> scales(node_count);
+    std::vector<std::uint8_t> animated_nodes(node_count, 0U);
+
+    result.local_matrices.reserve(node_count);
+    for (std::size_t index = 0; index < node_count; ++index)
+    {
+        const GltfRigNode& node = mesh.rig_nodes[index];
+        translations[index] = node.translation;
+        rotations[index] = node.rotation;
+        scales[index] = node.scale;
+        result.local_matrices.push_back(node.local_matrix);
+    }
+
+    const auto normalize_quaternion = [](
+        std::array<float, 4>& quaternion) noexcept
+    {
+        const float length_squared =
+            quaternion[0] * quaternion[0] +
+            quaternion[1] * quaternion[1] +
+            quaternion[2] * quaternion[2] +
+            quaternion[3] * quaternion[3];
+        if (!std::isfinite(length_squared) || length_squared <= 1.0e-12F)
+        {
+            return false;
+        }
+        const float inverse_length = 1.0F / std::sqrt(length_squared);
+        for (float& component : quaternion)
+        {
+            component *= inverse_length;
+        }
+        return true;
+    };
+
+    const auto slerp = [&](const std::array<float, 4>& first,
+                           const std::array<float, 4>& second,
+                           float alpha,
+                           std::array<float, 4>& output)
+    {
+        std::array<float, 4> left = first;
+        std::array<float, 4> right = second;
+        if (!normalize_quaternion(left) || !normalize_quaternion(right))
+        {
+            return false;
+        }
+
+        float cosine =
+            left[0] * right[0] +
+            left[1] * right[1] +
+            left[2] * right[2] +
+            left[3] * right[3];
+        if (cosine < 0.0F)
+        {
+            cosine = -cosine;
+            for (float& component : right)
+            {
+                component = -component;
+            }
+        }
+        cosine = std::clamp(cosine, -1.0F, 1.0F);
+
+        if (cosine > 0.9995F)
+        {
+            for (std::size_t component = 0; component < 4; ++component)
+            {
+                output[component] =
+                    left[component] +
+                    alpha * (right[component] - left[component]);
+            }
+        }
+        else
+        {
+            const float angle = std::acos(cosine);
+            const float sine = std::sin(angle);
+            if (!std::isfinite(sine) || std::abs(sine) <= 1.0e-7F)
+            {
+                return false;
+            }
+            const float left_weight =
+                std::sin((1.0F - alpha) * angle) / sine;
+            const float right_weight = std::sin(alpha * angle) / sine;
+            for (std::size_t component = 0; component < 4; ++component)
+            {
+                output[component] =
+                    left_weight * left[component] +
+                    right_weight * right[component];
+            }
+        }
+        return normalize_quaternion(output);
+    };
+
+    const auto sample_channel = [&](const GltfAnimationChannel& channel,
+                                    std::array<float, 4>& output) -> bool
+    {
+        const std::size_t components = channel.components;
+        const std::size_t key_count = channel.times.size();
+        if (key_count == 0U || (components != 3U && components != 4U) ||
+            channel.values.size() != key_count * components)
+        {
+            return false;
+        }
+        if (channel.interpolation == GltfAnimationInterpolation::cubic_spline &&
+            (channel.in_tangents.size() != key_count * components ||
+             channel.out_tangents.size() != key_count * components))
+        {
+            return false;
+        }
+
+        std::size_t left = 0U;
+        std::size_t right = 0U;
+        const auto upper = std::upper_bound(
+            channel.times.begin(), channel.times.end(), sample_time);
+        if (upper == channel.times.begin())
+        {
+            left = 0U;
+            right = 0U;
+        }
+        else if (upper == channel.times.end())
+        {
+            left = key_count - 1U;
+            right = left;
+        }
+        else
+        {
+            right = static_cast<std::size_t>(
+                std::distance(channel.times.begin(), upper));
+            left = right - 1U;
+        }
+
+        const auto read_value = [&](const std::vector<float>& values,
+                                    std::size_t key,
+                                    std::array<float, 4>& destination)
+        {
+            const std::size_t offset = key * components;
+            for (std::size_t component = 0; component < components; ++component)
+            {
+                destination[component] = values[offset + component];
+            }
+        };
+
+        if (left == right ||
+            channel.interpolation == GltfAnimationInterpolation::step)
+        {
+            read_value(channel.values, left, output);
+        }
+        else
+        {
+            const float first_time = channel.times[left];
+            const float second_time = channel.times[right];
+            const float interval = second_time - first_time;
+            if (!std::isfinite(interval) || interval <= 0.0F)
+            {
+                return false;
+            }
+            const float alpha = std::clamp(
+                (sample_time - first_time) / interval, 0.0F, 1.0F);
+
+            if (channel.interpolation == GltfAnimationInterpolation::linear)
+            {
+                std::array<float, 4> first{};
+                std::array<float, 4> second{};
+                read_value(channel.values, left, first);
+                read_value(channel.values, right, second);
+                if (channel.path == GltfAnimationPath::rotation)
+                {
+                    if (!slerp(first, second, alpha, output))
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    for (std::size_t component = 0;
+                         component < components; ++component)
+                    {
+                        output[component] =
+                            first[component] +
+                            alpha * (second[component] - first[component]);
+                    }
+                }
+            }
+            else if (channel.interpolation ==
+                     GltfAnimationInterpolation::cubic_spline)
+            {
+                const float alpha_squared = alpha * alpha;
+                const float alpha_cubed = alpha_squared * alpha;
+                const float h00 = 2.0F * alpha_cubed -
+                                  3.0F * alpha_squared + 1.0F;
+                const float h10 = alpha_cubed -
+                                  2.0F * alpha_squared + alpha;
+                const float h01 = -2.0F * alpha_cubed +
+                                  3.0F * alpha_squared;
+                const float h11 = alpha_cubed - alpha_squared;
+                const std::size_t first_offset = left * components;
+                const std::size_t second_offset = right * components;
+                for (std::size_t component = 0;
+                     component < components; ++component)
+                {
+                    output[component] =
+                        h00 * channel.values[first_offset + component] +
+                        h10 * interval *
+                            channel.out_tangents[first_offset + component] +
+                        h01 * channel.values[second_offset + component] +
+                        h11 * interval *
+                            channel.in_tangents[second_offset + component];
+                }
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        if (channel.path == GltfAnimationPath::rotation)
+        {
+            return normalize_quaternion(output);
+        }
+        for (std::size_t component = 0; component < components; ++component)
+        {
+            if (!std::isfinite(output[component]))
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    for (const GltfAnimationChannel& channel : clip.channels)
+    {
+        if (channel.node_index >= node_count)
+        {
+            return fail("Animation channel targets a node outside the imported rig.");
+        }
+        const std::uint32_t expected_components =
+            channel.path == GltfAnimationPath::rotation ? 4U : 3U;
+        if (channel.components != expected_components)
+        {
+            return fail("Animation channel has an invalid component count.");
+        }
+
+        std::array<float, 4> sampled{};
+        if (!sample_channel(channel, sampled))
+        {
+            return fail("Could not sample an animation channel; its key data is invalid.");
+        }
+
+        const std::size_t node_index = channel.node_index;
+        switch (channel.path)
+        {
+        case GltfAnimationPath::translation:
+            translations[node_index] = {sampled[0], sampled[1], sampled[2]};
+            break;
+        case GltfAnimationPath::rotation:
+            rotations[node_index] = sampled;
+            break;
+        case GltfAnimationPath::scale:
+            scales[node_index] = {sampled[0], sampled[1], sampled[2]};
+            break;
+        default:
+            return fail("Animation channel has an unsupported TRS path.");
+        }
+        animated_nodes[node_index] = 1U;
+    }
+
+    const auto compose_trs = [](
+        const std::array<float, 3>& translation,
+        const std::array<float, 4>& rotation,
+        const std::array<float, 3>& scale,
+        std::array<float, 16>& matrix)
+    {
+        std::array<float, 4> quaternion = rotation;
+        const float length_squared =
+            quaternion[0] * quaternion[0] +
+            quaternion[1] * quaternion[1] +
+            quaternion[2] * quaternion[2] +
+            quaternion[3] * quaternion[3];
+        if (!std::isfinite(length_squared) || length_squared <= 1.0e-12F)
+        {
+            return false;
+        }
+        const float inverse_length = 1.0F / std::sqrt(length_squared);
+        for (float& component : quaternion)
+        {
+            component *= inverse_length;
+        }
+
+        const float x = quaternion[0];
+        const float y = quaternion[1];
+        const float z = quaternion[2];
+        const float w = quaternion[3];
+        const float xx = x * x;
+        const float yy = y * y;
+        const float zz = z * z;
+        const float xy = x * y;
+        const float xz = x * z;
+        const float yz = y * z;
+        const float wx = w * x;
+        const float wy = w * y;
+        const float wz = w * z;
+
+        matrix = {
+            (1.0F - 2.0F * (yy + zz)) * scale[0],
+            (2.0F * (xy + wz)) * scale[0],
+            (2.0F * (xz - wy)) * scale[0],
+            0.0F,
+            (2.0F * (xy - wz)) * scale[1],
+            (1.0F - 2.0F * (xx + zz)) * scale[1],
+            (2.0F * (yz + wx)) * scale[1],
+            0.0F,
+            (2.0F * (xz + wy)) * scale[2],
+            (2.0F * (yz - wx)) * scale[2],
+            (1.0F - 2.0F * (xx + yy)) * scale[2],
+            0.0F,
+            translation[0],
+            translation[1],
+            translation[2],
+            1.0F
+        };
+
+        for (float value : matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    for (std::size_t index = 0; index < node_count; ++index)
+    {
+        if (animated_nodes[index] == 0U)
+        {
+            continue;
+        }
+        if (!compose_trs(
+                translations[index], rotations[index], scales[index],
+                result.local_matrices[index]))
+        {
+            return fail("An animated node produced an invalid TRS transform.");
+        }
+    }
+
+    const auto multiply_matrix = [](
+        const std::array<float, 16>& left,
+        const std::array<float, 16>& right) noexcept
+    {
+        std::array<float, 16> output{};
+        for (std::size_t column = 0; column < 4U; ++column)
+        {
+            for (std::size_t row = 0; row < 4U; ++row)
+            {
+                float value = 0.0F;
+                for (std::size_t inner = 0; inner < 4U; ++inner)
+                {
+                    value += left[inner * 4U + row] *
+                             right[column * 4U + inner];
+                }
+                output[column * 4U + row] = value;
+            }
+        }
+        return output;
+    };
+
+    result.world_matrices.resize(node_count);
+    std::vector<std::vector<std::uint32_t>> children(node_count);
+    std::vector<std::uint32_t> traversal;
+    traversal.reserve(node_count);
+    std::vector<std::uint8_t> visited(node_count, 0U);
+
+    for (std::size_t index = 0; index < node_count; ++index)
+    {
+        const std::uint32_t parent = mesh.rig_nodes[index].parent_index;
+        if (parent == kNoGltfNode)
+        {
+            traversal.push_back(static_cast<std::uint32_t>(index));
+            visited[index] = 1U;
+        }
+        else
+        {
+            if (parent >= node_count || parent == index)
+            {
+                return fail("Rig hierarchy contains an invalid parent-node index.");
+            }
+            children[parent].push_back(static_cast<std::uint32_t>(index));
+        }
+    }
+
+    if (node_count != 0U && traversal.empty())
+    {
+        return fail("Rig hierarchy contains no root node.");
+    }
+
+    for (std::size_t cursor = 0; cursor < traversal.size(); ++cursor)
+    {
+        const std::uint32_t node_index = traversal[cursor];
+        const std::uint32_t parent =
+            mesh.rig_nodes[node_index].parent_index;
+        result.world_matrices[node_index] =
+            parent == kNoGltfNode
+                ? result.local_matrices[node_index]
+                : multiply_matrix(
+                    result.world_matrices[parent],
+                    result.local_matrices[node_index]);
+
+        for (const std::uint32_t child : children[node_index])
+        {
+            if (visited[child] != 0U)
+            {
+                return fail("Rig hierarchy contains a repeated or cyclic node.");
+            }
+            visited[child] = 1U;
+            traversal.push_back(child);
+        }
+    }
+
+    if (traversal.size() != node_count)
+    {
+        return fail("Rig hierarchy contains an unreachable node or a cycle.");
+    }
+
+    for (const auto& matrix : result.world_matrices)
+    {
+        for (float value : matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("Animation produced a non-finite world transform.");
+            }
+        }
+    }
+
+    result.success = true;
+    return result;
+}
+
 } // namespace bg3::assets
