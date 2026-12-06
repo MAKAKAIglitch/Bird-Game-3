@@ -267,6 +267,9 @@ int test_skin_hierarchy_and_vertex_weights()
         !close(skin.inverse_bind_matrices[0][0], 1.0F) ||
         !close(skin.inverse_bind_matrices[0][5], 1.0F) ||
         !close(skin.inverse_bind_matrices[0][10], 1.0F) ||
+        !close(skin.inverse_bind_matrices[0][12], 1.0F) ||
+        !close(skin.inverse_bind_matrices[0][13], -3.0F) ||
+        !close(skin.inverse_bind_matrices[0][14], 2.0F) ||
         !close(skin.inverse_bind_matrices[0][15], 1.0F))
     {
         return fail("rig transforms or converted inverse-bind matrix are incorrect");
