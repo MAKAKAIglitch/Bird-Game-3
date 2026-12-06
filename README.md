@@ -24,11 +24,13 @@ Bird Game 3 is a community-driven game project focused on detailed birds, physic
 The repository currently contains:
 - A C++20 CMake project.
 - SDL3 window creation and Vulkan instance/surface initialization.
-- Physical GPU enumeration and graphics/presentation queue selection.
+- GPU selection and a Vulkan logical device.
+- Swapchain, image views, render pass, framebuffers, command buffers, and frame synchronization.
+- A first Vulkan clear-color frame with swapchain recreation on resize.
 - A pinned Jolt Physics dependency.
 - A small dependency-free self-test.
 
-There is **not yet a rendered 3D scene, playable bird, or game build**. The next renderer milestone is a Vulkan swapchain and a first clear-color frame.
+There is **not yet a 3D model, playable bird, or game build**. The next renderer milestone is debug geometry, a camera, and a basic outdoor test scene.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
