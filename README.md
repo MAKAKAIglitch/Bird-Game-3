@@ -42,7 +42,7 @@ The repository currently contains:
 - Live flight telemetry in the window title: airspeed, altitude, angle of attack, and stall state.
 - In-scene Lift, Drag, Thrust, and Weight debug vectors, backed by per-frame GPU buffers and toggled with V.
 - Pinned cgltf 1.15 and stb_image dependencies for glTF 2.0 parsing and PNG/JPEG texture decoding, plus a command-line asset inspector.
-- A CPU runtime glTF scene-mesh importer that flattens triangle lists/strips/fans, applies node transforms, converts Y-up coordinates to the game Z-up world, generates missing normals, and preserves per-primitive material ranges.
+- A CPU runtime glTF scene-mesh importer that flattens triangle lists/strips/fans, applies node transforms, converts Y-up coordinates to the game Z-up world, generates missing normals, preserves per-primitive material ranges, and imports rig-node hierarchy, skin joints, inverse bind matrices, and four vertex influences.
 - glTF metallic-roughness material factors, base-color factors, alpha masks, base-color PNG/JPEG maps, and metallic-roughness PNG/JPEG maps.
 - Optional in-game static mesh loading through `birdgame --model path/to/bird.glb`, including Vulkan indexed rendering.
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
