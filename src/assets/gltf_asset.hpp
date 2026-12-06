@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -54,11 +55,45 @@ struct GltfAssetResult
 // Image payloads are inventoried but not decoded by this tool.
 GltfAssetResult inspect_gltf_asset(const std::filesystem::path& path);
 
+inline constexpr std::uint32_t kNoGltfTexture =
+    std::numeric_limits<std::uint32_t>::max();
+
 struct GltfMeshVertex
 {
     std::array<float, 3> position{};
     std::array<float, 3> normal{};
     std::array<float, 2> texcoord{};
+    std::array<float, 4> base_color{1.0F, 1.0F, 1.0F, 1.0F};
+    // X = metallic, Y = roughness.
+    std::array<float, 2> metallic_roughness{1.0F, 1.0F};
+};
+
+struct GltfMeshTexture
+{
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    // Decoded, tightly packed RGBA8 pixels in glTF row order.
+    std::vector<std::uint8_t> pixels;
+    std::int32_t min_filter = 9987; // LINEAR_MIPMAP_LINEAR
+    std::int32_t mag_filter = 9729; // LINEAR
+    std::int32_t wrap_s = 10497; // REPEAT
+    std::int32_t wrap_t = 10497; // REPEAT
+};
+
+struct GltfMeshMaterial
+{
+    std::array<float, 4> base_color_factor{1.0F, 1.0F, 1.0F, 1.0F};
+    float metallic_factor = 1.0F;
+    float roughness_factor = 1.0F;
+    std::uint32_t base_color_texture = kNoGltfTexture;
+    bool double_sided = false;
+};
+
+struct GltfMeshPrimitive
+{
+    std::uint32_t first_index = 0;
+    std::uint32_t index_count = 0;
+    std::uint32_t material_index = 0;
 };
 
 struct GltfMeshData
@@ -66,6 +101,11 @@ struct GltfMeshData
     std::vector<GltfMeshVertex> vertices;
     // Runtime scene geometry is flattened into a triangle list.
     std::vector<std::uint32_t> indices;
+    // Primitive ranges stay separate so the renderer can bind their materials.
+    std::vector<GltfMeshPrimitive> primitives;
+    std::vector<GltfMeshMaterial> materials;
+    // The texture vector uses glTF texture indices; unreferenced entries are empty.
+    std::vector<GltfMeshTexture> textures;
 };
 
 struct GltfMeshResult
@@ -77,7 +117,8 @@ struct GltfMeshResult
 
 // Loads triangle geometry from the active glTF scene. Node transforms are
 // baked into vertices and positions/normals are converted from glTF Y-up to
-// the game's +Z-up coordinate system. Materials, textures, morph targets,
-// skeletal deformation, and GPU upload are not part of this first importer.
+// the game's +Z-up coordinate system. Metallic-roughness material factors and
+// base-color PNG/JPEG textures are decoded for the static renderer. Skinning,
+// morph targets, additional texture slots, and animation remain unsupported.
 GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& path);
 } // namespace bg3::assets
