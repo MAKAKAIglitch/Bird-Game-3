@@ -37,7 +37,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Expose basic airspeed, altitude, angle-of-attack, and stall telemetry in the window title.
 - [x] Add toggleable in-scene Lift, Drag, Thrust, and Weight debug vectors.
 - [x] Add an optional flat ground plane, ground-roll resistance, lift-gated takeoff, and landing contact to the flight sandbox.
-- [x] Add forward/reverse ground throttle, steering, lateral grip, and upright ground posture.
+- [x] Add forward/reverse ground throttle, steering, nose-pitch control, lateral grip, and upright ground posture.
 - [x] Emit takeoff/landing contact events and trigger the matching one-shot animation clips until completion.
 - [x] Extract force-vector geometry into a Vulkan-independent helper and test directions, colors, scaling, and invalid input.
 - [ ] Add a compact in-scene telemetry overlay with numeric force/airspeed readouts.
