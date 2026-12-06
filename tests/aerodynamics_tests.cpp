@@ -191,6 +191,71 @@ int test_ground_contact_takeoff_and_landing()
     return 0;
 }
 
+int test_takeoff_requires_release_after_landing()
+{
+    FlightEnvironment environment{};
+    environment.ground_plane_enabled = true;
+    FlightParameters parameters{};
+    FlightState state{};
+    state.position_m.z = parameters.ground_clearance_m;
+    state.orientation.pitch_rad = 0.15;
+    state.grounded = true;
+
+    FlightControl control{};
+    control.wingbeat = 1.0;
+    bool took_off = false;
+    for (int step = 0; step < 1200; ++step)
+    {
+        if (!step_flight(state, environment, parameters, control, 1.0 / 120.0))
+            return fail("takeoff re-arm test: initial takeoff run failed");
+        if (!state.grounded)
+        {
+            took_off = true;
+            break;
+        }
+    }
+    if (!took_off || state.takeoff_armed)
+        return fail("takeoff re-arm test: launch should consume the takeoff latch");
+
+    // Put the airborne bird into a controlled landing approach at a speed
+    // where it would otherwise be able to lift off again immediately.
+    state.position_m.z = parameters.ground_clearance_m + 0.01;
+    state.velocity_mps = {15.0, 0.0, -2.0};
+    state.orientation.pitch_rad = 0.15;
+    state.grounded = false;
+
+    AeroTelemetry approach_forces{};
+    if (!evaluate_flight_forces(
+            state, environment, parameters, control, approach_forces))
+        return fail("takeoff re-arm test: landing approach force evaluation failed");
+    if (approach_forces.airspeed_mps < parameters.minimum_takeoff_speed_mps ||
+        approach_forces.total_force_n.z <= 0.0)
+        return fail("takeoff re-arm test: landing setup must be capable of an immediate re-launch");
+
+    if (!step_flight(state, environment, parameters, control, 0.01))
+        return fail("takeoff re-arm test: landing contact step failed");
+    if (!state.grounded || state.takeoff_armed)
+        return fail("takeoff re-arm test: landing should remain disarmed while wingbeat is held");
+
+    if (!step_flight(state, environment, parameters, control, 1.0 / 120.0))
+        return fail("takeoff re-arm test: held-wingbeat ground step failed");
+    if (!state.grounded)
+        return fail("takeoff re-arm test: held wingbeat must not cause an automatic bounce");
+
+    control.wingbeat = 0.0;
+    if (!step_flight(state, environment, parameters, control, 1.0 / 120.0))
+        return fail("takeoff re-arm test: wingbeat release step failed");
+    if (!state.grounded || !state.takeoff_armed)
+        return fail("takeoff re-arm test: releasing wingbeat on the ground should re-arm launch");
+
+    control.wingbeat = 1.0;
+    if (!step_flight(state, environment, parameters, control, 1.0 / 120.0))
+        return fail("takeoff re-arm test: deliberate second launch failed");
+    if (state.grounded || state.takeoff_armed)
+        return fail("takeoff re-arm test: a fresh wingbeat press should permit the next launch");
+    return 0;
+}
+
 int test_ground_driving_and_steering()
 {
     FlightEnvironment environment{};
@@ -272,6 +337,7 @@ int main()
         test_wingbeat_thrust() != 0 ||
         test_fixed_step_integration() != 0 ||
         test_ground_contact_takeoff_and_landing() != 0 ||
+        test_takeoff_requires_release_after_landing() != 0 ||
         test_ground_driving_and_steering() != 0 ||
         test_control_torque_and_invalid_parameters() != 0 ||
         test_stall_and_invalid_delta() != 0)
