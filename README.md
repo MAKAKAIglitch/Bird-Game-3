@@ -48,7 +48,7 @@ The repository currently contains:
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, debug-wing, debug-force, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
 
-The current build is still an early prototype, not a complete game. Static glTF geometry can now be loaded into GPU buffers and rendered with base-color and metallic-roughness maps. The shader uses a compact direct-lighting approximation rather than a complete image-based PBR renderer. Normal, occlusion, and emissive maps, texture transforms, blended transparency, mipmap generation, skeletal animation, and morph targets are not implemented. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, skeletal/feather rig, or complete game character**. Wingbeat input drives the averaged thrust approximation and a procedural wireframe wing animation; it does not yet animate a detailed skeletal bird mesh or individual feathers. The validation-layer integration is implemented for Debug builds; the CPU-side triangle mesh importer is implemented and has dedicated geometry/transform tests; the next renderer milestones are GPU mesh/texture upload and platform verification. The first detailed bird model remains a community asset task.
+The current build is still an early prototype, not a complete game. Static glTF geometry can now be loaded into GPU buffers and rendered with base-color and metallic-roughness maps. The shader uses a compact direct-lighting approximation rather than a complete image-based PBR renderer. Normal, occlusion, and emissive maps, texture transforms, blended transparency, mipmap generation, skeletal animation, and morph targets are not implemented. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, skeletal/feather rig, or complete game character**. Wingbeat input drives the averaged thrust approximation and a procedural wireframe wing animation; it does not yet animate a detailed skeletal bird mesh or individual feathers. The validation-layer integration is implemented for Debug builds. Static glTF mesh upload, metallic-roughness materials, and base-color/metallic-roughness PNG/JPEG texture paths are implemented in code but still need a real Vulkan GPU run with validation layers. The first detailed bird model, skeletal deformation, and flight animation remain unfinished.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
@@ -62,7 +62,8 @@ See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVEL
 | Rendering API | Vulkan SDK / system Vulkan loader |
 | Rigid-body physics | Jolt Physics 5.7.0 (integration pending) |
 | Flight simulation | Custom scalar C++20 aerodynamic model + fixed-step accumulator |
-| Model inspection | cgltf 1.15 (MIT) |
+| Model import | cgltf 1.15 (MIT) |
+| Image decoding | stb_image (MIT option) |
 | CPU baseline | Portable scalar implementation |
 | Optional CPU path | Planned runtime-dispatched AVX2/FMA3 kernels; not implemented yet |
 
@@ -81,7 +82,7 @@ Dependencies are fetched at configure time from their official upstream reposito
 - CMake 3.24 or newer.
 - C++20 compiler: MSVC 2022+, GCC 12+, or Clang 16+.
 - Vulkan SDK or development packages, including headers, loader, and the glslangValidator tool for the game executable.
-- Git (CMake FetchContent downloads SDL3 and Jolt for the game target, and cgltf for the asset tools).
+- Git (CMake FetchContent downloads SDL3, Jolt, cgltf, and stb_image for the relevant game/tool targets).
 
 Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Model contribution requirements: [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
 
