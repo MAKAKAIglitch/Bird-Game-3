@@ -2,7 +2,9 @@
 setlocal EnableExtensions
 
 set "EXIT_CODE=1"
-set "PROJECT_DIR=%~dp0"
+rem Resolve the script directory without a trailing backslash. A trailing
+rem backslash inside a quoted CMake -S argument escapes the closing quote on Windows.
+for %%I in ("%~dp0.") do set "PROJECT_DIR=%%~fI"
 cd /d "%PROJECT_DIR%"
 if errorlevel 1 (
     echo [ERROR] Cannot open the project directory:
