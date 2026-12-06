@@ -26,6 +26,7 @@ public:
 
     void rotate(float yaw_delta_rad, float pitch_delta_rad) noexcept;
     void move(const CameraMovement& movement, float delta_time_s) noexcept;
+    void translate(const Vec3f& offset) noexcept;
 
     [[nodiscard]] std::array<float, 16> view_projection(float aspect_ratio) const noexcept;
     [[nodiscard]] const Vec3f& position() const noexcept;
