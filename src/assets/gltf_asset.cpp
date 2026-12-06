@@ -2452,6 +2452,7 @@ GltfAnimationPoseResult sample_gltf_animation(
     std::vector<std::uint8_t> animated_nodes(node_count, 0U);
 
     result.local_matrices.reserve(node_count);
+    result.local_trs_enabled.resize(node_count, 0U);
     for (std::size_t index = 0; index < node_count; ++index)
     {
         const GltfRigNode& node = mesh.rig_nodes[index];
@@ -2459,6 +2460,7 @@ GltfAnimationPoseResult sample_gltf_animation(
         rotations[index] = node.rotation;
         scales[index] = node.scale;
         result.local_matrices.push_back(node.local_matrix);
+        result.local_trs_enabled[index] = node.uses_matrix ? 0U : 1U;
     }
 
     const auto normalize_quaternion = [](
@@ -2790,6 +2792,10 @@ GltfAnimationPoseResult sample_gltf_animation(
         }
     }
 
+    result.local_translations = translations;
+    result.local_rotations = rotations;
+    result.local_scales = scales;
+
     const auto multiply_matrix = [](
         const std::array<float, 16>& left,
         const std::array<float, 16>& right) noexcept
@@ -2901,8 +2907,13 @@ GltfAnimationPoseResult build_gltf_bind_pose(const GltfMeshData& mesh)
     }
 
     result.local_matrices.reserve(node_count);
-    for (const GltfRigNode& node : mesh.rig_nodes)
+    result.local_translations.resize(node_count);
+    result.local_rotations.resize(node_count);
+    result.local_scales.resize(node_count);
+    result.local_trs_enabled.resize(node_count, 0U);
+    for (std::size_t index = 0; index < node_count; ++index)
     {
+        const GltfRigNode& node = mesh.rig_nodes[index];
         for (const float value : node.local_matrix)
         {
             if (!std::isfinite(value))
@@ -2911,6 +2922,10 @@ GltfAnimationPoseResult build_gltf_bind_pose(const GltfMeshData& mesh)
             }
         }
         result.local_matrices.push_back(node.local_matrix);
+        result.local_translations[index] = node.translation;
+        result.local_rotations[index] = node.rotation;
+        result.local_scales[index] = node.scale;
+        result.local_trs_enabled[index] = node.uses_matrix ? 0U : 1U;
     }
 
     const auto multiply_matrix = [](
