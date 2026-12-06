@@ -2,7 +2,7 @@
 
 ## Current state
 
-The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and draws an initial line-list debug scene containing a ground grid, world axes, and a wireframe bird placeholder. A free-fly camera supports WASD, vertical movement, boost, and right-mouse look. The shader sources are compiled to SPIR-V during the build. Swapchain recreation rebuilds format-dependent pipeline resources.
+The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and draws an initial depth-tested line-list debug scene containing a ground grid, world axes, and a wireframe bird placeholder. A free-fly camera supports WASD, vertical movement, boost, and right-mouse look. The shader sources are compiled to SPIR-V during the build. Swapchain recreation rebuilds format-dependent pipeline resources.
 
 A dependency-free aerodynamic module and bounded fixed-step clock have separate unit tests. They are not yet connected to a rendered bird or the application loop. The cgltf-based asset inspector can validate glTF/GLB structure and report meshes, materials, skinning, and animation data, but it does not render or decode image payloads. There is no imported 3D model or playable bird yet; the visible bird is only debug line geometry. Jolt Physics is fetched and linked as the future rigid-body/collision dependency; its runtime integration is pending.
 
