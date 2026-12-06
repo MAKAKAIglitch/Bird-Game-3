@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstring>
 #include <fstream>
+#include <filesystem>
 #include <iostream>
 #include <limits>
 #include <string>
@@ -26,6 +27,35 @@ namespace bg3
 {
 namespace
 {
+std::string resolve_shader_directory()
+{
+    const std::array<std::string_view, 3> candidates{
+        "shaders",
+        "build/shaders",
+        BG3_SHADER_DIR
+    };
+
+    for (const std::string_view candidate : candidates)
+    {
+        const std::filesystem::path directory(candidate);
+        if (std::filesystem::is_regular_file(
+                directory / "debug_lines.vert.spv") &&
+            std::filesystem::is_regular_file(
+                directory / "debug_lines.frag.spv") &&
+            std::filesystem::is_regular_file(
+                directory / "bird_mesh.vert.spv") &&
+            std::filesystem::is_regular_file(
+                directory / "bird_mesh.frag.spv"))
+        {
+            return directory.string();
+        }
+    }
+
+    // Preserve the configure-time path as a useful fallback so that the
+    // renderer can still report the precise missing-file path in its loader.
+    return BG3_SHADER_DIR;
+}
+
 bool has_instance_layer(const char* layerName)
 {
     std::uint32_t count = 0;
@@ -1057,7 +1087,7 @@ bool VulkanRenderer::create_graphics_pipeline()
 
     std::vector<std::uint32_t> vertexCode;
     std::vector<std::uint32_t> fragmentCode;
-    const std::string shaderDirectory = BG3_SHADER_DIR;
+    const std::string shaderDirectory = resolve_shader_directory();
     if (!load_spirv(shaderDirectory + "/debug_lines.vert.spv", vertexCode) ||
         !load_spirv(shaderDirectory + "/debug_lines.frag.spv", fragmentCode))
     {
@@ -1268,7 +1298,7 @@ bool VulkanRenderer::create_mesh_pipeline()
         return false;
     }
 
-    const std::string shaderDirectory = BG3_SHADER_DIR;
+    const std::string shaderDirectory = resolve_shader_directory();
     std::vector<std::uint32_t> vertexCode;
     std::vector<std::uint32_t> fragmentCode;
     if (!load_spirv(shaderDirectory + "/bird_mesh.vert.spv", vertexCode) ||
