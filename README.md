@@ -36,7 +36,7 @@ The repository currently contains:
 - A bounded fixed-step clock with a 120 Hz default, catch-up limits, dropped-time reporting, and render interpolation alpha.
 - A pinned cgltf 1.15 model parser and a command-line glTF/GLB asset inspector.
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
-- Separate aerodynamic, fixed-step clock, and glTF asset test executables.
+- Separate camera, aerodynamic, fixed-step clock, and glTF asset test executables.
 
 There is **not yet an imported 3D bird model, playable bird, or complete game build**. The visible bird is only a wireframe debug placeholder; the aerodynamic module and asset inspector are not yet connected to a rendered character. The next renderer milestone is depth-tested 3D geometry, validation layers, and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
 
