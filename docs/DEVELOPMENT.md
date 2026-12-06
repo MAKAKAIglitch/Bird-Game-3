@@ -2,9 +2,9 @@
 
 ## Current state
 
-The repository contains an early C++20 Vulkan bootstrap. It creates an SDL3 Vulkan window, creates a Vulkan instance and presentation surface, enumerates GPUs, and selects a graphics queue that can present to the window.
+The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and submits a render pass that clears the screen to a dark blue color. Swapchain resources are recreated when the window size changes.
 
-It does **not** create a swapchain or render a 3D frame yet. Jolt Physics is fetched and linked as the rigid-body/collision dependency; the bird flight model is not implemented yet.
+There is no 3D geometry or playable bird yet. Jolt Physics is fetched and linked as the rigid-body/collision dependency; the bird flight model is not implemented yet.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ Run the Vulkan bootstrap:
 ./build/birdgame
 ```
 
-It should open a window and print the detected Vulkan GPU and graphics/presentation queue family in the terminal. Close the window to exit.
+It should open a window, print the selected Vulkan GPU, and continuously present the first clear-color frame. Resize the window to exercise swapchain recreation; close the window to exit.
 
 ## Windows
 
