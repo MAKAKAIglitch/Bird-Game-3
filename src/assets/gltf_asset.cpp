@@ -545,6 +545,20 @@ GltfAssetResult inspect_gltf_asset(const std::filesystem::path& input_path)
         }
     }
 
+    if (data->extensions_required_count > 0)
+    {
+        for (cgltf_size i = 0; i < data->extensions_required_count; ++i)
+        {
+            const char* extension = data->extensions_required[i];
+            if (extension != nullptr)
+            {
+                report.warnings.emplace_back(
+                    std::string("Required glTF extension is not yet decoded by the game runtime: ") +
+                    extension);
+            }
+        }
+    }
+
     add_warnings(report);
     result.success = true;
     return result;
