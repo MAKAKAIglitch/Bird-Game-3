@@ -275,6 +275,28 @@ int test_skin_hierarchy_and_vertex_weights()
         return fail("rig transforms or converted inverse-bind matrix are incorrect");
     }
 
+    const auto bind_pose = bg3::assets::build_gltf_bind_pose(result.mesh);
+    if (!bind_pose.success)
+    {
+        std::cerr << "Imported bind-pose error: " << bind_pose.error << '\\n';
+        return fail("the imported rig bind pose could not be composed");
+    }
+    const auto bind_palette = bg3::assets::build_gltf_skinning_palette(
+        result.mesh, 0, bind_pose);
+    if (!bind_palette.success || bind_palette.matrices.size() != 1)
+    {
+        std::cerr << "Imported bind-palette error: " << bind_palette.error << '\\n';
+        return fail("the imported rig did not produce its bind-pose joint palette");
+    }
+    for (std::size_t component = 0; component < 16; ++component)
+    {
+        const float expected = component % 5U == 0U ? 1.0F : 0.0F;
+        if (!close(bind_palette.matrices[0][component], expected))
+        {
+            return fail("imported inverse-bind and baked mesh transforms do not produce an identity bind palette");
+        }
+    }
+
     return 0;
 }
 
