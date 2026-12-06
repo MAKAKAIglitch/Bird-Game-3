@@ -593,11 +593,11 @@ int test_prototype_pigeon_asset()
         bg3::assets::inspect_gltf_asset(fixture);
     if (!inspected.success ||
         inspected.report.meshes != 1 ||
-        inspected.report.nodes != 9 ||
+        inspected.report.nodes != 13 ||
         inspected.report.primitives != 5 ||
         inspected.report.materials != 4 ||
         inspected.report.skins != 1 ||
-        inspected.report.joints != 7 ||
+        inspected.report.joints != 11 ||
         inspected.report.animations != 7 ||
         inspected.report.animation_channels != 32)
     {
@@ -619,10 +619,10 @@ int test_prototype_pigeon_asset()
         mesh.primitives.size() != 5U ||
         // Slot zero is the fallback; the four glTF materials occupy slots 1-4.
         mesh.materials.size() != 5U ||
-        mesh.rig_nodes.size() != 9U ||
+        mesh.rig_nodes.size() != 13U ||
         mesh.skins.size() != 1U ||
         mesh.skins[0].joint_node_indices !=
-            std::vector<std::uint32_t>{1U, 2U, 3U, 4U, 5U, 7U, 8U} ||
+            std::vector<std::uint32_t>{1U, 2U, 3U, 4U, 5U, 7U, 8U, 9U, 10U, 11U, 12U} ||
         mesh.animations.size() != 7U ||
         mesh.animations[0].name != "flap_cycle" ||
         mesh.animations[0].channels.size() != 2U ||
@@ -674,7 +674,7 @@ int test_prototype_pigeon_asset()
         }
     }
 
-    std::array<std::size_t, 7> joint_influence_counts{};
+    std::array<std::size_t, 11> joint_influence_counts{};
     for (const bg3::assets::GltfMeshVertex& vertex : mesh.vertices)
     {
         float weight_sum = 0.0F;
@@ -687,7 +687,7 @@ int test_prototype_pigeon_asset()
             }
             weight_sum += vertex.weights[influence];
             if (vertex.weights[influence] > 0.0F &&
-                vertex.joints[influence] >= 7U)
+                vertex.joints[influence] >= 11U)
             {
                 return fail("prototype pigeon vertex references a missing joint");
             }
@@ -703,8 +703,14 @@ int test_prototype_pigeon_asset()
     }
     if (joint_influence_counts[5] == 0U ||
         joint_influence_counts[6] == 0U ||
+        joint_influence_counts[8] != 72U ||
+        joint_influence_counts[10] != 72U ||
         mesh.rig_nodes[7].name != "left_leg_joint" ||
-        mesh.rig_nodes[8].name != "right_leg_joint")
+        mesh.rig_nodes[8].name != "right_leg_joint" ||
+        mesh.rig_nodes[9].name != "left_knee_joint" ||
+        mesh.rig_nodes[10].name != "left_ankle_joint" ||
+        mesh.rig_nodes[11].name != "right_knee_joint" ||
+        mesh.rig_nodes[12].name != "right_ankle_joint")
     {
         return fail("both leg joints must exist and influence their leg geometry");
     }
@@ -725,7 +731,7 @@ int test_prototype_pigeon_asset()
     {
         const auto palette = bg3::assets::build_gltf_skinning_palette(
             mesh, primitive_index, bind_pose, bind_pose);
-        if (!palette.success || palette.matrices.size() != 7U)
+        if (!palette.success || palette.matrices.size() != 11U)
         {
             std::cerr << "Pigeon bind-palette error: " << palette.error << '\n';
             return fail("prototype pigeon did not produce a seven-joint bind palette");
@@ -776,6 +782,32 @@ int test_prototype_pigeon_asset()
         discovered_clips.ground_walk != 6U)
     {
         return fail("runtime clip discovery did not find every bundled pigeon animation");
+    }
+
+    bg3::assets::GltfFlightAnimator ik_animator(discovered_clips);
+    auto ik_pose = ik_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.016, 0.0, 0.0, 1.0);
+    ik_pose = ik_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.016, 0.0, 0.0, 1.0);
+    if (!ik_pose.success ||
+        ik_pose.local_rotations.size() != mesh.rig_nodes.size() ||
+        ik_pose.local_matrices.size() != mesh.rig_nodes.size() ||
+        ik_pose.world_matrices.size() != mesh.rig_nodes.size())
+    {
+        std::cerr << "Ground leg IK animation error: " << ik_pose.error << '\\n';
+        return fail("ground-walk IK did not produce a complete rig pose");
+    }
+    for (const std::size_t node : {9U, 10U, 11U, 12U})
+    {
+        const auto& q = ik_pose.local_rotations[node];
+        if (!std::isfinite(q[0]) || !std::isfinite(q[1]) ||
+            !std::isfinite(q[2]) || !std::isfinite(q[3]) ||
+            !std::isfinite(ik_pose.world_matrices[node][14]))
+        {
+            return fail("procedural knee/ankle IK generated a non-finite transform");
+        }
     }
 
     const auto walk_pose =
