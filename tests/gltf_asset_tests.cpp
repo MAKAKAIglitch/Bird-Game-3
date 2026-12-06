@@ -134,6 +134,86 @@ int test_parent_node_transforms_are_baked()
     return 0;
 }
 
+
+int test_material_factors_and_embedded_texture()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_ASSET_DIR) / "material_triangle.gltf";
+    const bg3::assets::GltfMeshResult result =
+        bg3::assets::load_gltf_scene_mesh(fixture);
+
+    if (!result.success)
+    {
+        std::cerr << "Material importer error: " << result.error << '\n';
+        return fail("embedded PNG and PBR material could not be imported");
+    }
+
+    if (result.mesh.materials.size() != 2 ||
+        result.mesh.primitives.size() != 1 ||
+        result.mesh.textures.size() != 1)
+    {
+        return fail("material, primitive, or texture inventory is incorrect");
+    }
+
+    const auto& primitive = result.mesh.primitives[0];
+    const auto& material = result.mesh.materials[1];
+    const auto& texture = result.mesh.textures[0];
+    if (primitive.first_index != 0 ||
+        primitive.index_count != 3 ||
+        primitive.material_index != 1)
+    {
+        return fail("primitive index range or material index is incorrect");
+    }
+    if (material.base_color_texture != 0 ||
+        material.metallic_roughness_texture != 0 ||
+        !material.double_sided ||
+        !material.alpha_mask)
+    {
+        return fail("PBR texture slots or alpha material flags are incorrect");
+    }
+
+    const auto close = [](float left, float right)
+    {
+        return std::abs(left - right) <= 1.0e-5F;
+    };
+    if (!close(material.base_color_factor[0], 0.8F) ||
+        !close(material.base_color_factor[1], 0.6F) ||
+        !close(material.base_color_factor[2], 0.4F) ||
+        !close(material.metallic_factor, 0.25F) ||
+        !close(material.roughness_factor, 0.75F) ||
+        !close(material.alpha_cutoff, 0.3F))
+    {
+        return fail("glTF metallic-roughness material factors were not preserved");
+    }
+
+    if (texture.width != 2 || texture.height != 2 ||
+        texture.pixels.size() != 16 ||
+        texture.pixels[0] != 255 || texture.pixels[1] != 0 ||
+        texture.pixels[2] != 0 || texture.pixels[3] != 255 ||
+        texture.pixels[4] != 0 || texture.pixels[5] != 255)
+    {
+        return fail("embedded PNG was not decoded into the expected RGBA8 pixels");
+    }
+
+    if (result.mesh.vertices.size() != 3 ||
+        !close(result.mesh.vertices[0].base_color[0], 0.8F) ||
+        !close(result.mesh.vertices[0].metallic_roughness[0], 0.25F) ||
+        !close(result.mesh.vertices[0].metallic_roughness[1], 0.75F) ||
+        !close(result.mesh.vertices[0].material_options[0], 1.0F) ||
+        !close(result.mesh.vertices[0].material_options[1], 0.3F))
+    {
+        return fail("PBR factors were not baked into GPU-ready vertices");
+    }
+
+    if (texture.min_filter != 9728 || texture.mag_filter != 9729 ||
+        texture.wrap_s != 33648 || texture.wrap_t != 33071)
+    {
+        return fail("glTF sampler settings were not preserved");
+    }
+
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -173,6 +253,7 @@ int main()
     if (test_valid_embedded_triangle() != 0 ||
         test_load_active_scene_triangle() != 0 ||
         test_parent_node_transforms_are_baked() != 0 ||
+        test_material_factors_and_embedded_texture() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
