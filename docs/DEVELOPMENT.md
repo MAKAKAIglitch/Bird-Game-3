@@ -4,7 +4,7 @@
 
 The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and submits a render pass that clears the screen to a dark blue color. Swapchain resources are recreated when the window size changes.
 
-A dependency-free aerodynamic module implements an initial force model and has its own unit tests. It is not yet connected to a rendered bird or the application loop. There is no 3D geometry or playable bird yet. Jolt Physics is fetched and linked as the future rigid-body/collision dependency; its runtime integration is pending.
+A dependency-free aerodynamic module and bounded fixed-step clock have separate unit tests. They are not yet connected to a rendered bird or the application loop. The cgltf-based asset inspector can validate glTF/GLB structure and report meshes, materials, skinning, and animation data, but it does not render or decode image payloads. There is no 3D geometry or playable bird yet. Jolt Physics is fetched and linked as the future rigid-body/collision dependency; its runtime integration is pending.
 
 ## Requirements
 
