@@ -139,9 +139,9 @@ bool VulkanRenderer::create_instance()
     VkApplicationInfo applicationInfo{};
     applicationInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     applicationInfo.pApplicationName = "Bird Game 3";
-    applicationInfo.applicationVersion = VK_MAKE_API_VERSION(0, 0, 2, 0);
+    applicationInfo.applicationVersion = VK_MAKE_VERSION(0, 2, 0);
     applicationInfo.pEngineName = "BG3 Runtime";
-    applicationInfo.engineVersion = VK_MAKE_API_VERSION(0, 0, 2, 0);
+    applicationInfo.engineVersion = VK_MAKE_VERSION(0, 2, 0);
     applicationInfo.apiVersion = VK_API_VERSION_1_0;
 
     VkInstanceCreateInfo createInfo{};
