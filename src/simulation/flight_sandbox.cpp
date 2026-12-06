@@ -71,6 +71,7 @@ void FlightSandbox::reset() noexcept
     current_state_ = previous_state_;
     controls_ = {};
     telemetry_ = {};
+    wingbeat_phase_rad_ = 0.0;
 }
 
 FlightState FlightSandbox::interpolated_state() const noexcept
@@ -115,6 +116,11 @@ const AeroTelemetry& FlightSandbox::telemetry() const noexcept
     return telemetry_;
 }
 
+double FlightSandbox::wingbeat_phase_rad() const noexcept
+{
+    return wingbeat_phase_rad_;
+}
+
 bool FlightSandbox::step_callback(void* user_data, double fixed_delta_time_s) noexcept
 {
     if (user_data == nullptr)
@@ -127,13 +133,31 @@ bool FlightSandbox::step_callback(void* user_data, double fixed_delta_time_s) no
 
 bool FlightSandbox::step(double fixed_delta_time_s) noexcept
 {
+    FlightState next_state = current_state_;
+    AeroTelemetry next_telemetry = telemetry_;
+    if (!step_flight(
+            next_state,
+            environment_,
+            parameters_,
+            controls_,
+            fixed_delta_time_s,
+            &next_telemetry))
+    {
+        return false;
+    }
+
     previous_state_ = current_state_;
-    return step_flight(
-        current_state_,
-        environment_,
-        parameters_,
-        controls_,
-        fixed_delta_time_s,
-        &telemetry_);
+    current_state_ = next_state;
+    telemetry_ = next_telemetry;
+
+    if (controls_.wingbeat > 0.0)
+    {
+        constexpr double kWingbeatFrequencyHz = 6.0;
+        constexpr double kTwoPi = 6.28318530717958647692;
+        wingbeat_phase_rad_ = std::remainder(
+            wingbeat_phase_rad_ + kTwoPi * kWingbeatFrequencyHz * fixed_delta_time_s,
+            kTwoPi);
+    }
+    return true;
 }
 } // namespace bg3::simulation
