@@ -667,6 +667,7 @@ bool VulkanRenderer::draw_frame()
     {
         return recreate_swapchain();
     }
+    const bool acquireSuboptimal = result == VK_SUBOPTIMAL_KHR;
     if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
     {
         std::cerr << "vkAcquireNextImageKHR failed with VkResult " << result << '\n';
@@ -731,7 +732,10 @@ bool VulkanRenderer::draw_frame()
     presentInfo.pImageIndices = &imageIndex;
 
     result = vkQueuePresentKHR(presentQueue_, &presentInfo);
-    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+    if (result == VK_ERROR_OUT_OF_DATE_KHR ||
+        result == VK_SUBOPTIMAL_KHR ||
+        acquireSuboptimal ||
+        framebufferResized_)
     {
         if (!recreate_swapchain())
         {
@@ -778,11 +782,18 @@ bool VulkanRenderer::recreate_swapchain()
 
     cleanup_swapchain();
 
-    return create_swapchain() &&
-           create_image_views() &&
-           create_render_pass() &&
-           create_framebuffers() &&
-           create_render_finished_semaphores();
+    const bool recreated =
+        create_swapchain() &&
+        create_image_views() &&
+        create_render_pass() &&
+        create_framebuffers() &&
+        create_render_finished_semaphores();
+
+    if (recreated)
+    {
+        framebufferResized_ = false;
+    }
+    return recreated;
 }
 
 void VulkanRenderer::cleanup_swapchain() noexcept
@@ -823,6 +834,11 @@ void VulkanRenderer::cleanup_swapchain() noexcept
         vkDestroySwapchainKHR(device_, swapchain_, nullptr);
         swapchain_ = VK_NULL_HANDLE;
     }
+}
+
+void VulkanRenderer::notify_window_resized() noexcept
+{
+    framebufferResized_ = true;
 }
 
 void VulkanRenderer::wait_idle() noexcept
