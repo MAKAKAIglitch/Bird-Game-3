@@ -285,12 +285,16 @@ bool test_interpolated_state_stays_between_fixed_steps()
     const auto interpolated = sandbox.interpolated_state();
     const double end_x = sandbox.state().position_m.x;
 
+    const double visual_wingbeat_amount =
+        sandbox.interpolated_wingbeat_amount();
     return require(result.steps_executed == 1, "one whole fixed step should execute") &&
            require(result.interpolation_alpha > 0.49 && result.interpolation_alpha < 0.51,
                    "remainder should interpolate by about one half") &&
            require(interpolated.position_m.x > start_x &&
                    interpolated.position_m.x < end_x,
-                   "interpolated position should lie between previous and current states");
+                   "interpolated position should lie between previous and current states") &&
+           require(near(visual_wingbeat_amount, 1.0 / 30.0, 1.0e-7),
+                   "visual wingbeat blend should also interpolate across the fixed-step remainder");
 }
 } // namespace
 
