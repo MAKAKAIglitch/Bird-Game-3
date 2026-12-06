@@ -304,6 +304,14 @@ bool decode_base64_data_uri(
         return false;
     }
 
+    const std::string_view header = uri.substr(0, comma);
+    if (!header.starts_with("data:image/png;") &&
+        !header.starts_with("data:image/jpeg;"))
+    {
+        error = "Only embedded PNG and JPEG data URIs are supported.";
+        return false;
+    }
+
     const std::string_view payload = uri.substr(comma + 1U);
     if (payload.empty() || (payload.size() % 4U) != 0U)
     {
@@ -538,6 +546,30 @@ bool decode_gltf_texture(
     }
     total_compressed_bytes += compressed.size();
 
+    constexpr std::array<std::uint8_t, 8> kPngSignature{
+        0x89U, 0x50U, 0x4EU, 0x47U, 0x0DU, 0x0AU, 0x1AU, 0x0AU
+    };
+    const bool is_png = compressed.size() >= kPngSignature.size() &&
+        std::equal(kPngSignature.begin(), kPngSignature.end(), compressed.begin());
+    const bool is_jpeg = compressed.size() >= 3U &&
+        compressed[0] == 0xFFU && compressed[1] == 0xD8U &&
+        compressed[2] == 0xFFU;
+    if (!is_png && !is_jpeg)
+    {
+        error = "glTF image data is not a PNG or JPEG file.";
+        return false;
+    }
+    if (texture.image != nullptr && texture.image->mime_type != nullptr)
+    {
+        const std::string_view mime_type(texture.image->mime_type);
+        if ((mime_type == "image/png" && !is_png) ||
+            (mime_type == "image/jpeg" && !is_jpeg))
+        {
+            error = "glTF image MIME type does not match the encoded file.";
+            return false;
+        }
+    }
+
     if (compressed.size() > static_cast<std::size_t>(
             std::numeric_limits<int>::max()))
     {
@@ -558,8 +590,9 @@ bool decode_gltf_texture(
         static_cast<std::uint32_t>(width) > kMaximumTextureDimension ||
         static_cast<std::uint32_t>(height) > kMaximumTextureDimension)
     {
+        const char* reason = stbi_failure_reason();
         error = std::string("Image dimensions are invalid or exceed 8192: ") +
-                stbi_failure_reason();
+                (reason != nullptr ? reason : "unknown decoder error");
         return false;
     }
 
@@ -581,7 +614,9 @@ bool decode_gltf_texture(
         STBI_rgb_alpha);
     if (decoded == nullptr)
     {
-        error = std::string("PNG/JPEG decoding failed: ") + stbi_failure_reason();
+        const char* reason = stbi_failure_reason();
+        error = std::string("PNG/JPEG decoding failed: ") +
+                (reason != nullptr ? reason : "unknown decoder error");
         return false;
     }
 
@@ -1033,6 +1068,12 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 "EXT_meshopt_compression buffer views are not supported by the runtime importer yet.";
             return result;
         }
+    }
+
+    if (data->materials_count > 4096U || data->textures_count > 4096U)
+    {
+        result.error = "The model exceeds the 4096 material or texture import limit.";
+        return result;
     }
 
     result.mesh.materials.resize(data->materials_count + 1U);
