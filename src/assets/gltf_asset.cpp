@@ -986,7 +986,14 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 {
                     return fail("A triangle strip must contain at least three indices.");
                 }
-                triangle_indices.reserve((source_indices.size() - 2U) * 3U);
+                const std::size_t expanded_count =
+                    (source_indices.size() - 2U) * 3U;
+                if (expanded_count > kMaximumRuntimeIndices -
+                                         result.mesh.indices.size())
+                {
+                    return fail("Expanded triangle strip exceeds the 12 million index import limit.");
+                }
+                triangle_indices.reserve(expanded_count);
                 for (std::size_t index = 2; index < source_indices.size(); ++index)
                 {
                     if ((index & 1U) == 0U)
@@ -1008,7 +1015,14 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 {
                     return fail("A triangle fan must contain at least three indices.");
                 }
-                triangle_indices.reserve((source_indices.size() - 2U) * 3U);
+                const std::size_t expanded_count =
+                    (source_indices.size() - 2U) * 3U;
+                if (expanded_count > kMaximumRuntimeIndices -
+                                         result.mesh.indices.size())
+                {
+                    return fail("Expanded triangle fan exceeds the 12 million index import limit.");
+                }
+                triangle_indices.reserve(expanded_count);
                 for (std::size_t index = 2; index < source_indices.size(); ++index)
                 {
                     triangle_indices.push_back(source_indices[0]);
