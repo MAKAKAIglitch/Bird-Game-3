@@ -84,7 +84,10 @@ int run_application()
                          "hold right mouse to look, Escape releases mouse.\n";
 
             bg3::simulation::FlightSandbox flight;
-            renderer.set_bird_state(flight.interpolated_state());
+            renderer.set_bird_state(
+                flight.interpolated_state(),
+                flight.wingbeat_phase_rad(),
+                flight.controls().wingbeat);
 
             bool running = true;
             SDL_Event event{};
@@ -146,7 +149,10 @@ int run_application()
                     }
                     else
                     {
-                        renderer.set_bird_state(flight.interpolated_state());
+                        renderer.set_bird_state(
+                            flight.interpolated_state(),
+                            flight.wingbeat_phase_rad(),
+                            flight.controls().wingbeat);
                         renderer.update_camera(deltaTime);
                     }
                 }
