@@ -40,8 +40,10 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## M3 — Bird character pipeline
 - [ ] Define a shared bird asset specification.
-- [ ] Evaluate and pin a glTF 2.0 importer for detailed bird models and skeletal animation.
-- [ ] Import a detailed pigeon model with materials and skeleton.
+- [x] Evaluate and pin the MIT-licensed cgltf 1.15 glTF 2.0 parser.
+- [x] Add a command-line glTF/GLB inspector for meshes, materials, vertex attributes, skins, joints, and animation channels.
+- [x] Define a shared initial bird asset specification and contribution checks.
+- [ ] Import a detailed pigeon model with materials and skeleton using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
 - [ ] Add LODs and a performance budget for feathers.
 - [ ] Document asset provenance and license for every imported file.
