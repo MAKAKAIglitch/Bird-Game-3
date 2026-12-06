@@ -3,6 +3,8 @@
 #include "cgltf.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -11,6 +13,8 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_set>
+#include <utility>
 
 namespace bg3::assets
 {
@@ -563,4 +567,641 @@ GltfAssetResult inspect_gltf_asset(const std::filesystem::path& input_path)
     result.success = true;
     return result;
 }
+
+GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
+{
+    constexpr std::size_t kMaximumRuntimeVertices = 4U * 1024U * 1024U;
+    constexpr std::size_t kMaximumRuntimeIndices = 12U * 1024U * 1024U;
+    constexpr float kNormalEpsilon = 1.0e-8F;
+
+    GltfMeshResult result{};
+
+    std::error_code path_error;
+    const std::filesystem::path absolute_path = std::filesystem::absolute(
+        input_path, path_error).lexically_normal();
+    if (path_error)
+    {
+        result.error = "Cannot resolve model path: " + path_error.message();
+        return result;
+    }
+
+    if (!std::filesystem::is_regular_file(absolute_path, path_error) || path_error)
+    {
+        result.error = "Model file does not exist or is not a regular file.";
+        return result;
+    }
+
+    const std::uintmax_t model_size = std::filesystem::file_size(
+        absolute_path, path_error);
+    if (path_error)
+    {
+        result.error = "Cannot read model file size: " + path_error.message();
+        return result;
+    }
+    if (model_size > kMaximumModelFileBytes)
+    {
+        result.error = "Model file exceeds the 256 MiB runtime import limit.";
+        return result;
+    }
+
+    const std::filesystem::path model_path = std::filesystem::canonical(
+        absolute_path, path_error);
+    if (path_error)
+    {
+        result.error = "Cannot canonicalize model path: " + path_error.message();
+        return result;
+    }
+
+    cgltf_options options{};
+    cgltf_data* raw_data = nullptr;
+    cgltf_result status = cgltf_parse_file(
+        &options, model_path.string().c_str(), &raw_data);
+    if (status != cgltf_result_success || raw_data == nullptr)
+    {
+        result.error = std::string("glTF parse failed: ") + result_name(status);
+        if (raw_data != nullptr)
+        {
+            cgltf_free(raw_data);
+        }
+        return result;
+    }
+
+    const std::unique_ptr<cgltf_data, CgltfDeleter> data(raw_data);
+    const std::filesystem::path model_directory = model_path.parent_path();
+
+    std::uintmax_t total_external_buffer_bytes = 0;
+    for (cgltf_size index = 0; index < data->buffers_count; ++index)
+    {
+        const cgltf_buffer& buffer = data->buffers[index];
+        if (buffer.uri == nullptr)
+        {
+            continue; // GLB binary chunk.
+        }
+
+        bool embedded = false;
+        std::uintmax_t resource_size = 0;
+        std::string resource_error;
+        if (!validate_local_resource_uri(
+                buffer.uri,
+                model_directory,
+                "Buffer",
+                embedded,
+                resource_size,
+                resource_error))
+        {
+            result.error = resource_error;
+            return result;
+        }
+
+        if (!embedded)
+        {
+            if (resource_size > kMaximumTotalBufferBytes -
+                                    total_external_buffer_bytes)
+            {
+                result.error =
+                    "External buffers exceed the 1 GiB runtime import limit.";
+                return result;
+            }
+            total_external_buffer_bytes += resource_size;
+        }
+    }
+
+    status = cgltf_load_buffers(
+        &options, raw_data, model_path.string().c_str());
+    if (status != cgltf_result_success)
+    {
+        result.error = std::string("Loading glTF buffers failed: ") +
+                       result_name(status);
+        return result;
+    }
+
+    status = cgltf_validate(raw_data);
+    if (status != cgltf_result_success)
+    {
+        result.error = std::string("glTF validation failed: ") +
+                       result_name(status);
+        return result;
+    }
+
+    if (data->extensions_required_count != 0)
+    {
+        result.error =
+            "The active model requires glTF extensions that the runtime importer "
+            "does not decode yet.";
+        return result;
+    }
+
+    using Matrix = std::array<float, 16>;
+    constexpr Matrix kIdentity{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+
+    const auto multiply_matrix = [](const Matrix& left,
+                                    const Matrix& right) noexcept
+    {
+        Matrix output{};
+        for (std::size_t column = 0; column < 4; ++column)
+        {
+            for (std::size_t row = 0; row < 4; ++row)
+            {
+                float value = 0.0F;
+                for (std::size_t inner = 0; inner < 4; ++inner)
+                {
+                    value += left[inner * 4U + row] *
+                             right[column * 4U + inner];
+                }
+                output[column * 4U + row] = value;
+            }
+        }
+        return output;
+    };
+
+    struct NodeVisit
+    {
+        const cgltf_node* node = nullptr;
+        Matrix parent_matrix = kIdentity;
+    };
+
+    std::vector<NodeVisit> pending_nodes;
+    const cgltf_scene* active_scene = data->scene;
+    if (active_scene == nullptr && data->scenes_count != 0)
+    {
+        active_scene = &data->scenes[0];
+    }
+
+    if (active_scene != nullptr)
+    {
+        pending_nodes.reserve(active_scene->nodes_count);
+        for (cgltf_size index = 0; index < active_scene->nodes_count; ++index)
+        {
+            pending_nodes.push_back({active_scene->nodes[index], kIdentity});
+        }
+    }
+    else
+    {
+        // Documents without a scene use all root nodes as a useful fallback.
+        for (cgltf_size index = 0; index < data->nodes_count; ++index)
+        {
+            if (data->nodes[index].parent == nullptr)
+            {
+                pending_nodes.push_back({&data->nodes[index], kIdentity});
+            }
+        }
+    }
+
+    std::unordered_set<const cgltf_node*> visited_nodes;
+    visited_nodes.reserve(data->nodes_count);
+    std::vector<std::uint8_t> generated_normal_flags;
+    std::vector<std::array<float, 3>> generated_normal_sums;
+
+    const auto fail = [&result](std::string message)
+    {
+        result.mesh = {};
+        result.error = std::move(message);
+        return result;
+    };
+
+    while (!pending_nodes.empty())
+    {
+        NodeVisit visit = std::move(pending_nodes.back());
+        pending_nodes.pop_back();
+        if (visit.node == nullptr)
+        {
+            return fail("The active scene contains a null node reference.");
+        }
+
+        if (!visited_nodes.insert(visit.node).second)
+        {
+            continue;
+        }
+        if (visited_nodes.size() > data->nodes_count)
+        {
+            return fail("The active scene node graph exceeds the document node count.");
+        }
+
+        Matrix local_matrix{};
+        cgltf_node_transform_local(visit.node, local_matrix.data());
+        const Matrix world_matrix =
+            multiply_matrix(visit.parent_matrix, local_matrix);
+        for (float value : world_matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("A scene node has a non-finite world transform.");
+            }
+        }
+
+        for (cgltf_size child_index = 0;
+             child_index < visit.node->children_count; ++child_index)
+        {
+            pending_nodes.push_back({
+                visit.node->children[child_index],
+                world_matrix
+            });
+        }
+
+        if (visit.node->has_mesh_gpu_instancing)
+        {
+            return fail(
+                "EXT_mesh_gpu_instancing is not supported by the runtime importer yet.");
+        }
+
+        const cgltf_mesh* mesh = visit.node->mesh;
+        if (mesh == nullptr)
+        {
+            continue;
+        }
+
+        const float a00 = world_matrix[0];
+        const float a01 = world_matrix[4];
+        const float a02 = world_matrix[8];
+        const float a10 = world_matrix[1];
+        const float a11 = world_matrix[5];
+        const float a12 = world_matrix[9];
+        const float a20 = world_matrix[2];
+        const float a21 = world_matrix[6];
+        const float a22 = world_matrix[10];
+
+        const float c00 = a11 * a22 - a12 * a21;
+        const float c01 = a12 * a20 - a10 * a22;
+        const float c02 = a10 * a21 - a11 * a20;
+        const float c10 = a02 * a21 - a01 * a22;
+        const float c11 = a00 * a22 - a02 * a20;
+        const float c12 = a01 * a20 - a00 * a21;
+        const float c20 = a01 * a12 - a02 * a11;
+        const float c21 = a02 * a10 - a00 * a12;
+        const float c22 = a00 * a11 - a01 * a10;
+        const float determinant =
+            a00 * c00 + a01 * c01 + a02 * c02;
+
+        if (!std::isfinite(determinant) ||
+            std::abs(determinant) <= kNormalEpsilon)
+        {
+            return fail("A mesh node has a singular or invalid world transform.");
+        }
+
+        for (cgltf_size primitive_index = 0;
+             primitive_index < mesh->primitives_count; ++primitive_index)
+        {
+            const cgltf_primitive& primitive = mesh->primitives[primitive_index];
+            if (primitive.has_draco_mesh_compression)
+            {
+                return fail("Draco-compressed mesh primitives are not supported yet.");
+            }
+            if (primitive.targets_count != 0)
+            {
+                return fail("Morph-target mesh primitives are not supported yet.");
+            }
+            if (primitive.type != cgltf_primitive_type_triangles &&
+                primitive.type != cgltf_primitive_type_triangle_strip &&
+                primitive.type != cgltf_primitive_type_triangle_fan)
+            {
+                return fail("Only triangle-list, triangle-strip, and triangle-fan primitives are supported.");
+            }
+
+            const cgltf_accessor* position_accessor =
+                cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0);
+            const cgltf_accessor* normal_accessor =
+                cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0);
+            const cgltf_accessor* texcoord_accessor =
+                cgltf_find_accessor(&primitive, cgltf_attribute_type_texcoord, 0);
+
+            if (position_accessor == nullptr ||
+                position_accessor->type != cgltf_type_vec3 ||
+                position_accessor->component_type != cgltf_component_type_r_32f ||
+                position_accessor->count == 0)
+            {
+                return fail("A triangle primitive must have a non-empty float VEC3 POSITION accessor.");
+            }
+
+            const std::size_t vertex_count =
+                static_cast<std::size_t>(position_accessor->count);
+            if (vertex_count > kMaximumRuntimeVertices ||
+                result.mesh.vertices.size() >
+                    kMaximumRuntimeVertices - vertex_count)
+            {
+                return fail("The active scene exceeds the 4 million vertex import limit.");
+            }
+            if (normal_accessor != nullptr &&
+                (normal_accessor->type != cgltf_type_vec3 ||
+                 normal_accessor->count != position_accessor->count))
+            {
+                return fail("A NORMAL accessor must be VEC3 with the same count as POSITION.");
+            }
+            if (texcoord_accessor != nullptr &&
+                (texcoord_accessor->type != cgltf_type_vec2 ||
+                 texcoord_accessor->count != position_accessor->count))
+            {
+                return fail("A TEXCOORD_0 accessor must be VEC2 with the same count as POSITION.");
+            }
+
+            if (visit.node->weights_count != 0)
+            {
+                return fail("Node-level morph weights are not supported by the runtime importer yet.");
+            }
+
+            std::vector<float> positions(vertex_count * 3U);
+            const cgltf_size position_float_count =
+                cgltf_accessor_unpack_floats(
+                    position_accessor, positions.data(), positions.size());
+            if (position_float_count != positions.size())
+            {
+                return fail("Could not decode the primitive POSITION accessor.");
+            }
+
+            std::vector<float> normals;
+            if (normal_accessor != nullptr)
+            {
+                normals.resize(vertex_count * 3U);
+                if (cgltf_accessor_unpack_floats(
+                        normal_accessor, normals.data(), normals.size()) !=
+                    normals.size())
+                {
+                    return fail("Could not decode the primitive NORMAL accessor.");
+                }
+            }
+
+            std::vector<float> texcoords;
+            if (texcoord_accessor != nullptr)
+            {
+                texcoords.resize(vertex_count * 2U);
+                if (cgltf_accessor_unpack_floats(
+                        texcoord_accessor, texcoords.data(), texcoords.size()) !=
+                    texcoords.size())
+                {
+                    return fail("Could not decode the primitive TEXCOORD_0 accessor.");
+                }
+            }
+
+            std::vector<std::uint32_t> source_indices;
+            if (primitive.indices != nullptr)
+            {
+                if (primitive.indices->type != cgltf_type_scalar ||
+                    primitive.indices->is_sparse)
+                {
+                    return fail("Indexed primitives require a non-sparse SCALAR index accessor.");
+                }
+
+                const std::size_t index_count =
+                    static_cast<std::size_t>(primitive.indices->count);
+                if (index_count > kMaximumRuntimeIndices)
+                {
+                    return fail("A primitive exceeds the 12 million index import limit.");
+                }
+                source_indices.resize(index_count);
+                if (cgltf_accessor_unpack_indices(
+                        primitive.indices,
+                        source_indices.data(),
+                        sizeof(std::uint32_t),
+                        source_indices.size()) != source_indices.size())
+                {
+                    return fail("Could not decode the primitive index accessor.");
+                }
+            }
+            else
+            {
+                source_indices.resize(vertex_count);
+                for (std::size_t index = 0; index < vertex_count; ++index)
+                {
+                    source_indices[index] = static_cast<std::uint32_t>(index);
+                }
+            }
+
+            std::vector<std::uint32_t> triangle_indices;
+            if (primitive.type == cgltf_primitive_type_triangles)
+            {
+                if (source_indices.size() < 3U ||
+                    (source_indices.size() % 3U) != 0U)
+                {
+                    return fail("A triangle-list index count must be a non-zero multiple of three.");
+                }
+                triangle_indices = std::move(source_indices);
+            }
+            else if (primitive.type == cgltf_primitive_type_triangle_strip)
+            {
+                if (source_indices.size() < 3U)
+                {
+                    return fail("A triangle strip must contain at least three indices.");
+                }
+                triangle_indices.reserve((source_indices.size() - 2U) * 3U);
+                for (std::size_t index = 2; index < source_indices.size(); ++index)
+                {
+                    if ((index & 1U) == 0U)
+                    {
+                        triangle_indices.push_back(source_indices[index - 2U]);
+                        triangle_indices.push_back(source_indices[index - 1U]);
+                    }
+                    else
+                    {
+                        triangle_indices.push_back(source_indices[index - 1U]);
+                        triangle_indices.push_back(source_indices[index - 2U]);
+                    }
+                    triangle_indices.push_back(source_indices[index]);
+                }
+            }
+            else
+            {
+                if (source_indices.size() < 3U)
+                {
+                    return fail("A triangle fan must contain at least three indices.");
+                }
+                triangle_indices.reserve((source_indices.size() - 2U) * 3U);
+                for (std::size_t index = 2; index < source_indices.size(); ++index)
+                {
+                    triangle_indices.push_back(source_indices[0]);
+                    triangle_indices.push_back(source_indices[index - 1U]);
+                    triangle_indices.push_back(source_indices[index]);
+                }
+            }
+
+            if (triangle_indices.size() >
+                kMaximumRuntimeIndices - result.mesh.indices.size())
+            {
+                return fail("The active scene exceeds the 12 million index import limit.");
+            }
+
+            const std::size_t base_vertex = result.mesh.vertices.size();
+            if (base_vertex + vertex_count >
+                static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()))
+            {
+                return fail("The active scene exceeds the 32-bit vertex index range.");
+            }
+
+            for (std::size_t vertex_index = 0;
+                 vertex_index < vertex_count; ++vertex_index)
+            {
+                const float x = positions[vertex_index * 3U];
+                const float y = positions[vertex_index * 3U + 1U];
+                const float z = positions[vertex_index * 3U + 2U];
+                const float world_x =
+                    world_matrix[0] * x + world_matrix[4] * y +
+                    world_matrix[8] * z + world_matrix[12];
+                const float world_y =
+                    world_matrix[1] * x + world_matrix[5] * y +
+                    world_matrix[9] * z + world_matrix[13];
+                const float world_z =
+                    world_matrix[2] * x + world_matrix[6] * y +
+                    world_matrix[10] * z + world_matrix[14];
+
+                GltfMeshVertex vertex{};
+                // glTF is right-handed Y-up; the game uses right-handed Z-up.
+                vertex.position = {world_x, -world_z, world_y};
+
+                if (normal_accessor != nullptr)
+                {
+                    const float nx = normals[vertex_index * 3U];
+                    const float ny = normals[vertex_index * 3U + 1U];
+                    const float nz = normals[vertex_index * 3U + 2U];
+
+                    const float normal_x =
+                        (c00 * nx + c01 * ny + c02 * nz) / determinant;
+                    const float normal_y =
+                        (c10 * nx + c11 * ny + c12 * nz) / determinant;
+                    const float normal_z =
+                        (c20 * nx + c21 * ny + c22 * nz) / determinant;
+                    const float length_squared =
+                        normal_x * normal_x + normal_y * normal_y +
+                        normal_z * normal_z;
+                    if (!std::isfinite(length_squared) ||
+                        length_squared <= kNormalEpsilon)
+                    {
+                        return fail("A transformed NORMAL contains an invalid direction.");
+                    }
+                    const float inverse_length =
+                        1.0F / std::sqrt(length_squared);
+                    vertex.normal = {
+                        normal_x * inverse_length,
+                        -normal_z * inverse_length,
+                        normal_y * inverse_length
+                    };
+                }
+
+                if (texcoord_accessor != nullptr)
+                {
+                    vertex.texcoord = {
+                        texcoords[vertex_index * 2U],
+                        texcoords[vertex_index * 2U + 1U]
+                    };
+                }
+
+                for (float value : vertex.position)
+                {
+                    if (!std::isfinite(value))
+                    {
+                        return fail("A decoded POSITION contains a non-finite value.");
+                    }
+                }
+                for (float value : vertex.texcoord)
+                {
+                    if (!std::isfinite(value))
+                    {
+                        return fail("A decoded TEXCOORD_0 contains a non-finite value.");
+                    }
+                }
+
+                result.mesh.vertices.push_back(vertex);
+                generated_normal_flags.push_back(
+                    static_cast<std::uint8_t>(normal_accessor == nullptr));
+                generated_normal_sums.push_back({0.0F, 0.0F, 0.0F});
+            }
+
+            for (std::size_t index = 0; index < triangle_indices.size(); index += 3U)
+            {
+                std::uint32_t first = triangle_indices[index];
+                std::uint32_t second = triangle_indices[index + 1U];
+                std::uint32_t third = triangle_indices[index + 2U];
+                if (first >= vertex_count || second >= vertex_count ||
+                    third >= vertex_count)
+                {
+                    return fail("A primitive index references a vertex outside POSITION.");
+                }
+                if (determinant < 0.0F)
+                {
+                    std::swap(second, third);
+                }
+
+                result.mesh.indices.push_back(
+                    static_cast<std::uint32_t>(base_vertex) + first);
+                result.mesh.indices.push_back(
+                    static_cast<std::uint32_t>(base_vertex) + second);
+                result.mesh.indices.push_back(
+                    static_cast<std::uint32_t>(base_vertex) + third);
+            }
+        }
+    }
+
+    if (result.mesh.vertices.empty() || result.mesh.indices.empty())
+    {
+        return fail("The active glTF scene contains no supported triangle mesh geometry.");
+    }
+
+    // Generate smooth vertex normals for primitives that do not provide NORMAL.
+    for (std::size_t index = 0; index < result.mesh.indices.size(); index += 3U)
+    {
+        const std::uint32_t first = result.mesh.indices[index];
+        const std::uint32_t second = result.mesh.indices[index + 1U];
+        const std::uint32_t third = result.mesh.indices[index + 2U];
+        const auto& a = result.mesh.vertices[first].position;
+        const auto& b = result.mesh.vertices[second].position;
+        const auto& c = result.mesh.vertices[third].position;
+
+        const float ab_x = b[0] - a[0];
+        const float ab_y = b[1] - a[1];
+        const float ab_z = b[2] - a[2];
+        const float ac_x = c[0] - a[0];
+        const float ac_y = c[1] - a[1];
+        const float ac_z = c[2] - a[2];
+        const std::array<float, 3> face_normal{
+            ab_y * ac_z - ab_z * ac_y,
+            ab_z * ac_x - ab_x * ac_z,
+            ab_x * ac_y - ab_y * ac_x
+        };
+
+        for (const std::uint32_t vertex_index : {first, second, third})
+        {
+            if (generated_normal_flags[vertex_index] != 0)
+            {
+                auto& sum = generated_normal_sums[vertex_index];
+                sum[0] += face_normal[0];
+                sum[1] += face_normal[1];
+                sum[2] += face_normal[2];
+            }
+        }
+    }
+
+    for (std::size_t index = 0;
+         index < result.mesh.vertices.size(); ++index)
+    {
+        if (generated_normal_flags[index] == 0)
+        {
+            continue;
+        }
+
+        auto& normal = result.mesh.vertices[index].normal;
+        const auto& sum = generated_normal_sums[index];
+        const float length_squared =
+            sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2];
+        if (!std::isfinite(length_squared) ||
+            length_squared <= kNormalEpsilon)
+        {
+            normal = {0.0F, 0.0F, 1.0F};
+        }
+        else
+        {
+            const float inverse_length = 1.0F / std::sqrt(length_squared);
+            normal = {
+                sum[0] * inverse_length,
+                sum[1] * inverse_length,
+                sum[2] * inverse_length
+            };
+        }
+    }
+
+    result.success = true;
+    return result;
+}
+
 } // namespace bg3::assets
