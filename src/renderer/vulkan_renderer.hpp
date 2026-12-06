@@ -124,7 +124,12 @@ private:
     std::uint32_t rightWingVertexCount_ = 0;
     std::uint32_t birdTailFirstVertex_ = 0;
     std::uint32_t birdTailVertexCount_ = 0;
-    renderer::Matrix4f meshModelMatrix_{};
+    renderer::Matrix4f meshModelMatrix_{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
     renderer::Matrix4f birdModelMatrix_{
         1.0F, 0.0F, 0.0F, 0.0F,
         0.0F, 1.0F, 0.0F, 0.0F,
