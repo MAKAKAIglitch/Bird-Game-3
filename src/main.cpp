@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 
 #include "assets/gltf_asset.hpp"
+#include "assets/gltf_flight_animator.hpp"
 #include "platform/cpu_features.hpp"
 #include "renderer/vulkan_renderer.hpp"
 #include "simulation/flight_sandbox.hpp"
@@ -22,7 +23,7 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.15.0";
+constexpr std::string_view kVersion = "0.16.0";
 
 void print_cpu_features()
 {
@@ -53,10 +54,29 @@ int run_self_test()
     return 0;
 }
 
+bg3::assets::GltfFlightAnimationRole to_gltf_animation_role(
+    bg3::simulation::FlightAnimationState state) noexcept
+{
+    switch (state)
+    {
+    case bg3::simulation::FlightAnimationState::idle:
+        return bg3::assets::GltfFlightAnimationRole::idle;
+    case bg3::simulation::FlightAnimationState::flapping:
+        return bg3::assets::GltfFlightAnimationRole::flap;
+    case bg3::simulation::FlightAnimationState::gliding:
+        return bg3::assets::GltfFlightAnimationRole::glide;
+    case bg3::simulation::FlightAnimationState::stalled:
+        return bg3::assets::GltfFlightAnimationRole::stall;
+    }
+    return bg3::assets::GltfFlightAnimationRole::idle;
+}
+
 bool update_model_skinning(
     bg3::VulkanRenderer& renderer,
     const bg3::assets::GltfMeshData& model,
+    bg3::assets::GltfFlightAnimator& animator,
     bg3::simulation::FlightAnimationState animation_state,
+    double delta_time_s,
     double wingbeat_phase_rad,
     double wingbeat_amount)
 {
@@ -86,45 +106,18 @@ bool update_model_skinning(
                   << bind_pose.error << '\n';
         return false;
     }
-    bg3::assets::GltfAnimationPoseResult pose = bind_pose;
-
-    if (animation_state == bg3::simulation::FlightAnimationState::flapping &&
-        !model.animations.empty() &&
-        model.animations[0].duration_seconds > 0.0F &&
-        wingbeat_amount > 0.0)
+    const bg3::assets::GltfAnimationPoseResult pose = animator.update(
+        model,
+        bind_pose,
+        to_gltf_animation_role(animation_state),
+        delta_time_s,
+        wingbeat_phase_rad,
+        wingbeat_amount);
+    if (!pose.success)
     {
-        // The first imported clip represents one complete wingbeat cycle.
-        // Its clock is phase-locked to the fixed-step flight simulation.
-        constexpr double kTwoPi = 6.28318530717958647692;
-        double normalized_phase = std::fmod(wingbeat_phase_rad, kTwoPi);
-        if (normalized_phase < 0.0)
-        {
-            normalized_phase += kTwoPi;
-        }
-        const float clip_time = static_cast<float>(
-            normalized_phase / kTwoPi *
-            static_cast<double>(model.animations[0].duration_seconds));
-
-        const bg3::assets::GltfAnimationPoseResult animated_pose =
-            bg3::assets::sample_gltf_animation(model, 0, clip_time, false);
-        if (!animated_pose.success)
-        {
-            std::cerr << "Could not sample the wingbeat animation: "
-                      << animated_pose.error << '\n';
-            return false;
-        }
-
-        pose = bg3::assets::blend_gltf_animation_poses(
-            model,
-            pose,
-            animated_pose,
-            static_cast<float>(std::clamp(wingbeat_amount, 0.0, 1.0)));
-        if (!pose.success)
-        {
-            std::cerr << "Could not blend the wingbeat with the bind pose: "
-                      << pose.error << '\n';
-            return false;
-        }
+        std::cerr << "Could not evaluate the semantic flight animation: "
+                  << pose.error << '\n';
+        return false;
     }
 
     std::vector<std::vector<std::array<float, 16>>> palettes(
@@ -223,7 +216,13 @@ int run_application(const std::filesystem::path* model_path)
             else
             {
                 std::cout << "Rendering the imported glTF mesh with Vulkan skinning. "
-                             "The first animation clip loops automatically when present.\n";
+                             "Semantic clips are selected by name and cross-faded when present.\n";
+                std::cout << "Animation clips: "
+                          << "idle=" << (animation_clips.idle == bg3::assets::kNoGltfAnimation ? "bind pose" : loaded_model.animations[animation_clips.idle].name)
+                          << ", flap=" << (animation_clips.flap == bg3::assets::kNoGltfAnimation ? "missing" : loaded_model.animations[animation_clips.flap].name)
+                          << ", glide=" << (animation_clips.glide == bg3::assets::kNoGltfAnimation ? "bind pose" : loaded_model.animations[animation_clips.glide].name)
+                          << ", stall=" << (animation_clips.stall == bg3::assets::kNoGltfAnimation ? "bind pose" : loaded_model.animations[animation_clips.stall].name)
+                          << '\n';
             }
             std::cout << "Model loading: birdgame --model path/to/bird.glb\n"
                          "Camera: WASD move, R/F vertical, Shift boost, "
@@ -232,6 +231,9 @@ int run_application(const std::filesystem::path* model_path)
 
             bg3::simulation::FlightSandbox flight;
             bg3::simulation::FlightAnimationStateController animation_state_controller;
+            const bg3::assets::GltfFlightAnimationClips animation_clips =
+                bg3::assets::discover_gltf_flight_animation_clips(loaded_model);
+            bg3::assets::GltfFlightAnimator model_animator(animation_clips);
             bg3::simulation::FlightAnimationState animation_state =
                 bg3::simulation::FlightAnimationState::idle;
             renderer.set_bird_state(
@@ -317,7 +319,9 @@ int run_application(const std::filesystem::path* model_path)
                     if (!update_model_skinning(
                             renderer,
                             loaded_model,
+                            model_animator,
                             animation_state,
+                            static_cast<double>(deltaTime),
                             flight.interpolated_wingbeat_phase_rad(),
                             flight.interpolated_wingbeat_amount()))
                     {
