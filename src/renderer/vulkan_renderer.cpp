@@ -2147,6 +2147,15 @@ void VulkanRenderer::process_event(const SDL_Event& event)
             -event.motion.yrel * sensitivity);
     }
     else if (event.type == SDL_EVENT_KEY_DOWN &&
+             event.key.scancode == SDL_SCANCODE_V &&
+             !event.key.repeat)
+    {
+        forceVisualizationEnabled_ = !forceVisualizationEnabled_;
+        std::cout << "Aerodynamic force vectors "
+                  << (forceVisualizationEnabled_ ? "enabled" : "disabled")
+                  << ".\\n";
+    }
+    else if (event.type == SDL_EVENT_KEY_DOWN &&
              event.key.scancode == SDL_SCANCODE_ESCAPE &&
              mouseLookActive_)
     {
