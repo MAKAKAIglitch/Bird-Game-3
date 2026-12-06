@@ -525,6 +525,21 @@ int test_bind_pose_and_skinning_palette()
         }
     }
 
+    const auto cached_palette = bg3::assets::build_gltf_skinning_palette(
+        mesh, 0, pose, pose);
+    if (!cached_palette.success || cached_palette.matrices.size() != 1)
+    {
+        std::cerr << "Cached bind palette error: " << cached_palette.error << '\n';
+        return fail("cached bind-pose palette construction failed");
+    }
+    for (std::size_t index = 0; index < 16; ++index)
+    {
+        if (!close(cached_palette.matrices[0][index], bind_matrix[index]))
+        {
+            return fail("cached and automatic bind-pose palette paths disagree");
+        }
+    }
+
     pose.world_matrices[1][13] += 2.0F;
     palette = bg3::assets::build_gltf_skinning_palette(mesh, 0, pose);
     if (!palette.success ||
