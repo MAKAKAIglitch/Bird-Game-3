@@ -3086,7 +3086,34 @@ bool VulkanRenderer::record_command_buffer(
             0,
             static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
             sceneConstants.data());
-        vkCmdDrawIndexed(commandBuffer, meshIndexCount_, 1, 0, 0, 0);
+
+        for (const assets::GltfMeshPrimitive& primitive : meshPrimitives_)
+        {
+            if (primitive.material_index >= meshMaterialDescriptorSets_.size())
+            {
+                std::cerr << "A rendered mesh primitive has no material descriptor set.\n";
+                return false;
+            }
+
+            const VkDescriptorSet materialSet =
+                meshMaterialDescriptorSets_[primitive.material_index];
+            vkCmdBindDescriptorSets(
+                commandBuffer,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                graphicsPipelineLayout_,
+                0,
+                1,
+                &materialSet,
+                0,
+                nullptr);
+            vkCmdDrawIndexed(
+                commandBuffer,
+                primitive.index_count,
+                1,
+                primitive.first_index,
+                0,
+                0);
+        }
     }
     else
     {
@@ -3338,12 +3365,64 @@ void VulkanRenderer::cleanup_graphics_pipeline() noexcept
 }
 
 
+void VulkanRenderer::cleanup_gpu_mesh_texture(
+    GpuMeshTexture& texture) noexcept
+{
+    if (device_ == VK_NULL_HANDLE)
+    {
+        texture = {};
+        return;
+    }
+
+    if (texture.sampler != VK_NULL_HANDLE)
+    {
+        vkDestroySampler(device_, texture.sampler, nullptr);
+        texture.sampler = VK_NULL_HANDLE;
+    }
+    if (texture.view != VK_NULL_HANDLE)
+    {
+        vkDestroyImageView(device_, texture.view, nullptr);
+        texture.view = VK_NULL_HANDLE;
+    }
+    if (texture.image != VK_NULL_HANDLE)
+    {
+        vkDestroyImage(device_, texture.image, nullptr);
+        texture.image = VK_NULL_HANDLE;
+    }
+    if (texture.memory != VK_NULL_HANDLE)
+    {
+        vkFreeMemory(device_, texture.memory, nullptr);
+        texture.memory = VK_NULL_HANDLE;
+    }
+    texture.valid = false;
+}
+
 void VulkanRenderer::cleanup_static_mesh() noexcept
 {
     if (device_ == VK_NULL_HANDLE)
     {
         return;
     }
+
+    if (meshDescriptorPool_ != VK_NULL_HANDLE)
+    {
+        vkDestroyDescriptorPool(device_, meshDescriptorPool_, nullptr);
+        meshDescriptorPool_ = VK_NULL_HANDLE;
+    }
+    meshMaterialDescriptorSets_.clear();
+
+    for (GpuMeshTexture& texture : meshBaseColorTextures_)
+    {
+        cleanup_gpu_mesh_texture(texture);
+    }
+    meshBaseColorTextures_.clear();
+
+    for (GpuMeshTexture& texture : meshMetallicRoughnessTextures_)
+    {
+        cleanup_gpu_mesh_texture(texture);
+    }
+    meshMetallicRoughnessTextures_.clear();
+    meshPrimitives_.clear();
 
     if (meshVertexBuffer_ != VK_NULL_HANDLE)
     {
