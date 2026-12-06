@@ -2138,6 +2138,7 @@ bool VulkanRenderer::upload_mesh_texture(
     samplerInfo.magFilter = to_filter(source.mag_filter);
     samplerInfo.minFilter = to_filter(source.min_filter);
     samplerInfo.mipmapMode =
+        linearFilteringSupported &&
         (source.min_filter == 9986 || source.min_filter == 9987)
             ? VK_SAMPLER_MIPMAP_MODE_LINEAR
             : VK_SAMPLER_MIPMAP_MODE_NEAREST;
