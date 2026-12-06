@@ -14,7 +14,7 @@ if errorlevel 1 (
 
 rem Use a dedicated Visual Studio build folder. This avoids reusing a CMake
 rem cache created with Ninja, MinGW, or another generator.
-set "BUILD_DIR=%PROJECT_DIR%build-win-msvc"
+set "BUILD_DIR=%PROJECT_DIR%\build-win-msvc"
 set "BUILD_JOBS=4"
 set "BG3_BUILD_JOLT=OFF"
 
