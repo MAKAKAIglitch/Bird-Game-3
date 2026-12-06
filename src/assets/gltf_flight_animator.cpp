@@ -77,6 +77,8 @@ std::size_t GltfFlightAnimationClips::for_role(
         return glide;
     case GltfFlightAnimationRole::stall:
         return stall;
+    case GltfFlightAnimationRole::ground_walk:
+        return ground_walk;
     case GltfFlightAnimationRole::takeoff:
         return takeoff;
     case GltfFlightAnimationRole::landing:
@@ -99,6 +101,9 @@ GltfFlightAnimationClips discover_gltf_flight_animation_clips(
     };
     constexpr std::array<const char*, 4> stall_aliases{
         "stall", "stalled", "stalling", "stallloop"
+    };
+    constexpr std::array<const char*, 4> ground_walk_aliases{
+        "groundwalk", "walk", "walking", "taxi"
     };
     constexpr std::array<const char*, 4> takeoff_aliases{
         "takeoff", "takeoffloop", "launch", "liftoff"
@@ -131,6 +136,11 @@ GltfFlightAnimationClips discover_gltf_flight_animation_clips(
             matches_any(normalized, stall_aliases))
         {
             result.stall = index;
+        }
+        if (result.ground_walk == kNoGltfAnimation &&
+            matches_any(normalized, ground_walk_aliases))
+        {
+            result.ground_walk = index;
         }
         if (result.takeoff == kNoGltfAnimation &&
             matches_any(normalized, takeoff_aliases))
