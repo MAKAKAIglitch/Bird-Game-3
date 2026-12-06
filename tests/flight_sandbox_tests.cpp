@@ -127,16 +127,24 @@ bool test_fixed_step_is_independent_of_render_frame_partition()
            require(near(a.position_m.z, b.position_m.z, 1.0e-7),
                    "altitude should match at different render rates") &&
            require(near(a.orientation.pitch_rad, b.orientation.pitch_rad, 1.0e-7),
-                   "pitch should match at different render rates");
+                   "pitch should match at different render rates") &&
+           require(near(sixty_hz.wingbeat_phase_rad(), one_twenty_hz.wingbeat_phase_rad(), 1.0e-7),
+                   "wingbeat phase should match at different render rates");
 }
 
 bool test_wingbeat_phase_uses_fixed_simulation_time()
 {
     bg3::simulation::FlightSandbox idle;
-    const auto idleResult = idle.advance(0.25);
-    if (!require(!idleResult.invalid_input && !idleResult.callback_failed,
-                 "idle simulation should advance") ||
-        !require(near(idle.wingbeat_phase_rad(), 0.0),
+    for (int frame = 0; frame < 15; ++frame)
+    {
+        const auto result = idle.advance(1.0 / 60.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "idle simulation should advance"))
+        {
+            return false;
+        }
+    }
+    if (!require(near(idle.wingbeat_phase_rad(), 0.0),
                  "phase should not advance when wingbeat is inactive"))
     {
         return false;
@@ -150,11 +158,14 @@ bool test_wingbeat_phase_uses_fixed_simulation_time()
         return false;
     }
 
-    const auto flapResult = flapping.advance(0.25);
-    if (!require(!flapResult.invalid_input && !flapResult.callback_failed,
-                 "flapping simulation should advance"))
+    for (int frame = 0; frame < 15; ++frame)
     {
-        return false;
+        const auto result = flapping.advance(1.0 / 60.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "flapping simulation should advance"))
+        {
+            return false;
+        }
     }
 
     const double phase = flapping.wingbeat_phase_rad();
