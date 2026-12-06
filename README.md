@@ -39,6 +39,7 @@ The repository currently contains:
 - A bounded fixed-step clock with a 120 Hz default, catch-up limits, dropped-time reporting, and render interpolation alpha.
 - A flight-sandbox test suite covering input bounds, simulation advancement, render-rate independence, state interpolation, and interpolated wingbeat phase.
 - Live flight telemetry in the window title: airspeed, altitude, angle of attack, and stall state.
+- In-scene Lift, Drag, Thrust, and Weight debug vectors, backed by per-frame GPU buffers and toggled with V.
 - A pinned cgltf 1.15 model parser and a command-line glTF/GLB asset inspector.
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, debug-wing, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
