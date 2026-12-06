@@ -79,6 +79,8 @@ bg3::assets::GltfFlightAnimationRole to_gltf_animation_role(
         return bg3::assets::GltfFlightAnimationRole::glide;
     case bg3::simulation::FlightAnimationState::stalled:
         return bg3::assets::GltfFlightAnimationRole::stall;
+    case bg3::simulation::FlightAnimationState::walking:
+        return bg3::assets::GltfFlightAnimationRole::ground_walk;
     case bg3::simulation::FlightAnimationState::takeoff:
         return bg3::assets::GltfFlightAnimationRole::takeoff;
     case bg3::simulation::FlightAnimationState::landing:
@@ -337,12 +339,17 @@ int run_application(const std::filesystem::path* model_path)
                     }
                     else
                     {
+                        const auto& simulation_state = flight.state();
+                        const double ground_speed_mps = std::hypot(
+                            simulation_state.velocity_mps.x,
+                            simulation_state.velocity_mps.y);
                         animation_state = animation_state_controller.update(
                             flight.telemetry(),
                             flight.interpolated_wingbeat_amount(),
-                            flight.state().grounded,
+                            simulation_state.grounded,
                             flight.contact_event(),
-                            !has_skinned_model || model_animator.one_shot_finished());
+                            !has_skinned_model || model_animator.one_shot_finished(),
+                            ground_speed_mps > 0.15);
                         renderer.set_bird_state(
                             flight.interpolated_state(),
                             flight.interpolated_wingbeat_phase_rad(),
