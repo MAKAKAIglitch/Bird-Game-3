@@ -1299,6 +1299,206 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
         return result;
     };
 
+    constexpr std::size_t kMaximumRigNodes = 65536U;
+    constexpr std::size_t kMaximumSkins = 256U;
+    constexpr std::size_t kMaximumJointsPerSkin = 256U;
+    if (data->nodes_count > kMaximumRigNodes ||
+        data->skins_count > kMaximumSkins)
+    {
+        return fail("The model exceeds the 65536 rig-node or 256 skin import limit.");
+    }
+
+    const Matrix basis{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, -1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+    const Matrix inverse_basis{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, -1.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+    const auto convert_matrix = [&](const Matrix& source) noexcept
+    {
+        return multiply_matrix(
+            multiply_matrix(basis, source), inverse_basis);
+    };
+
+    result.mesh.rig_nodes.resize(data->nodes_count);
+    for (cgltf_size node_index = 0; node_index < data->nodes_count; ++node_index)
+    {
+        const cgltf_node& source_node = data->nodes[node_index];
+        GltfRigNode& target_node = result.mesh.rig_nodes[node_index];
+        if (source_node.name != nullptr)
+        {
+            target_node.name = source_node.name;
+        }
+
+        if (source_node.parent != nullptr)
+        {
+            const cgltf_size parent_index =
+                cgltf_node_index(data.get(), source_node.parent);
+            if (parent_index >= data->nodes_count ||
+                parent_index >= kNoGltfNode)
+            {
+                return fail("A rig node references a parent outside the document.");
+            }
+            target_node.parent_index = static_cast<std::uint32_t>(parent_index);
+        }
+
+        target_node.uses_matrix = source_node.has_matrix != 0;
+        if (source_node.has_translation)
+        {
+            target_node.translation = {
+                source_node.translation[0],
+                -source_node.translation[2],
+                source_node.translation[1]
+            };
+        }
+        if (source_node.has_rotation)
+        {
+            target_node.rotation = {
+                source_node.rotation[0],
+                -source_node.rotation[2],
+                source_node.rotation[1],
+                source_node.rotation[3]
+            };
+        }
+        if (source_node.has_scale)
+        {
+            target_node.scale = {
+                source_node.scale[0],
+                source_node.scale[2],
+                source_node.scale[1]
+            };
+        }
+
+        Matrix source_local{};
+        cgltf_node_transform_local(&source_node, source_local.data());
+        target_node.local_matrix = convert_matrix(source_local);
+        for (float value : target_node.local_matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("A rig node contains a non-finite local transform.");
+            }
+        }
+        for (float value : target_node.translation)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("A rig node contains a non-finite translation.");
+            }
+        }
+        for (float value : target_node.rotation)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("A rig node contains a non-finite rotation.");
+            }
+        }
+        for (float value : target_node.scale)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("A rig node contains a non-finite scale.");
+            }
+        }
+    }
+
+    result.mesh.skins.resize(data->skins_count);
+    for (cgltf_size skin_index = 0; skin_index < data->skins_count; ++skin_index)
+    {
+        const cgltf_skin& source_skin = data->skins[skin_index];
+        GltfMeshSkin& target_skin = result.mesh.skins[skin_index];
+        if (source_skin.name != nullptr)
+        {
+            target_skin.name = source_skin.name;
+        }
+        if (source_skin.joints_count == 0 ||
+            source_skin.joints_count > kMaximumJointsPerSkin)
+        {
+            return fail("A skin must contain between 1 and 256 joints.");
+        }
+
+        if (source_skin.skeleton != nullptr)
+        {
+            const cgltf_size root_index =
+                cgltf_node_index(data.get(), source_skin.skeleton);
+            if (root_index >= data->nodes_count || root_index >= kNoGltfNode)
+            {
+                return fail("A skin skeleton root references a node outside the document.");
+            }
+            target_skin.skeleton_root_node_index =
+                static_cast<std::uint32_t>(root_index);
+        }
+
+        target_skin.joint_node_indices.reserve(source_skin.joints_count);
+        for (cgltf_size joint_index = 0;
+             joint_index < source_skin.joints_count; ++joint_index)
+        {
+            const cgltf_size node_index =
+                cgltf_node_index(data.get(), source_skin.joints[joint_index]);
+            if (node_index >= data->nodes_count || node_index >= kNoGltfNode)
+            {
+                return fail("A skin joint references a node outside the document.");
+            }
+            target_skin.joint_node_indices.push_back(
+                static_cast<std::uint32_t>(node_index));
+        }
+
+        target_skin.inverse_bind_matrices.resize(source_skin.joints_count);
+        if (source_skin.inverse_bind_matrices != nullptr)
+        {
+            const cgltf_accessor& accessor = *source_skin.inverse_bind_matrices;
+            if (accessor.type != cgltf_type_mat4 ||
+                accessor.component_type != cgltf_component_type_r_32f ||
+                accessor.count != source_skin.joints_count)
+            {
+                return fail("A skin inverseBindMatrices accessor must be float MAT4 with one matrix per joint.");
+            }
+
+            std::vector<float> source_matrices(
+                static_cast<std::size_t>(source_skin.joints_count) * 16U);
+            if (cgltf_accessor_unpack_floats(
+                    &accessor, source_matrices.data(), source_matrices.size()) !=
+                source_matrices.size())
+            {
+                return fail("Could not decode skin inverseBindMatrices.");
+            }
+
+            for (cgltf_size joint_index = 0;
+                 joint_index < source_skin.joints_count; ++joint_index)
+            {
+                Matrix source_matrix{};
+                const std::size_t offset =
+                    static_cast<std::size_t>(joint_index) * 16U;
+                std::copy_n(
+                    source_matrices.begin() + static_cast<std::ptrdiff_t>(offset),
+                    16U,
+                    source_matrix.begin());
+                for (float value : source_matrix)
+                {
+                    if (!std::isfinite(value))
+                    {
+                        return fail("A skin inverse bind matrix contains a non-finite value.");
+                    }
+                }
+                target_skin.inverse_bind_matrices[joint_index] =
+                    convert_matrix(source_matrix);
+            }
+        }
+        else
+        {
+            std::fill(
+                target_skin.inverse_bind_matrices.begin(),
+                target_skin.inverse_bind_matrices.end(),
+                kIdentity);
+        }
+    }
+
     while (!pending_nodes.empty())
     {
         NodeVisit visit = std::move(pending_nodes.back());
@@ -1315,6 +1515,28 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
         if (visited_nodes.size() > data->nodes_count)
         {
             return fail("The active scene node graph exceeds the document node count.");
+        }
+
+        const cgltf_size source_node_index =
+            cgltf_node_index(data.get(), visit.node);
+        if (source_node_index >= data->nodes_count ||
+            source_node_index >= kNoGltfNode)
+        {
+            return fail("The active scene references a node outside the document.");
+        }
+        const std::uint32_t mesh_node_index =
+            static_cast<std::uint32_t>(source_node_index);
+        std::uint32_t skin_index = kNoGltfSkin;
+        if (visit.node->skin != nullptr)
+        {
+            const cgltf_size source_skin_index =
+                cgltf_skin_index(data.get(), visit.node->skin);
+            if (source_skin_index >= data->skins_count ||
+                source_skin_index >= kNoGltfSkin)
+            {
+                return fail("A mesh node references a skin outside the document.");
+            }
+            skin_index = static_cast<std::uint32_t>(source_skin_index);
         }
 
         Matrix local_matrix{};
@@ -1403,6 +1625,26 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0);
             const cgltf_accessor* texcoord_accessor =
                 cgltf_find_accessor(&primitive, cgltf_attribute_type_texcoord, 0);
+            const cgltf_accessor* joints_accessor =
+                cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0);
+            const cgltf_accessor* weights_accessor =
+                cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 0);
+
+            if (has_attribute(primitive, cgltf_attribute_type_joints, 1) ||
+                has_attribute(primitive, cgltf_attribute_type_weights, 1))
+            {
+                return fail("Only JOINTS_0 and WEIGHTS_0 are supported; secondary influence sets are not imported.");
+            }
+            if (skin_index == kNoGltfSkin &&
+                (joints_accessor != nullptr || weights_accessor != nullptr))
+            {
+                return fail("JOINTS_0/WEIGHTS_0 attributes require a skin on their mesh node.");
+            }
+            if (skin_index != kNoGltfSkin &&
+                (joints_accessor == nullptr || weights_accessor == nullptr))
+            {
+                return fail("A skinned primitive must provide both JOINTS_0 and WEIGHTS_0.");
+            }
 
             if (position_accessor == nullptr ||
                 position_accessor->type != cgltf_type_vec3 ||
@@ -1447,6 +1689,36 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
             {
                 return fail("A TEXCOORD_0 accessor must be VEC2 with the same count as POSITION.");
             }
+            if (skin_index != kNoGltfSkin)
+            {
+                const cgltf_skin& skin = data->skins[skin_index];
+                if (joints_accessor->type != cgltf_type_vec4 ||
+                    (joints_accessor->component_type != cgltf_component_type_r_8u &&
+                     joints_accessor->component_type != cgltf_component_type_r_16u) ||
+                    joints_accessor->normalized ||
+                    joints_accessor->count != position_accessor->count)
+                {
+                    return fail("JOINTS_0 must be a non-normalized unsigned-byte/unsigned-short VEC4 matching POSITION.");
+                }
+                const bool valid_float_weights =
+                    weights_accessor->component_type == cgltf_component_type_r_32f &&
+                    !weights_accessor->normalized;
+                const bool valid_normalized_integer_weights =
+                    weights_accessor->normalized &&
+                    (weights_accessor->component_type == cgltf_component_type_r_8u ||
+                     weights_accessor->component_type == cgltf_component_type_r_16u);
+                if (weights_accessor->type != cgltf_type_vec4 ||
+                    (!valid_float_weights && !valid_normalized_integer_weights) ||
+                    weights_accessor->count != position_accessor->count)
+                {
+                    return fail("WEIGHTS_0 must be float or normalized unsigned-byte/unsigned-short VEC4 matching POSITION.");
+                }
+                if (skin.joint_node_indices.empty() ||
+                    skin.joint_node_indices.size() > kMaximumJointsPerSkin)
+                {
+                    return fail("The active skin has an invalid joint count.");
+                }
+            }
             if ((material.base_color_texture != kNoGltfTexture ||
                  material.metallic_roughness_texture != kNoGltfTexture) &&
                 texcoord_accessor == nullptr)
@@ -1489,6 +1761,26 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                     texcoords.size())
                 {
                     return fail("Could not decode the primitive TEXCOORD_0 accessor.");
+                }
+            }
+
+            std::vector<float> joint_values;
+            std::vector<float> weight_values;
+            if (skin_index != kNoGltfSkin)
+            {
+                joint_values.resize(vertex_count * 4U);
+                weight_values.resize(vertex_count * 4U);
+                if (cgltf_accessor_unpack_floats(
+                        joints_accessor, joint_values.data(), joint_values.size()) !=
+                    joint_values.size())
+                {
+                    return fail("Could not decode JOINTS_0.");
+                }
+                if (cgltf_accessor_unpack_floats(
+                        weights_accessor, weight_values.data(), weight_values.size()) !=
+                    weight_values.size())
+                {
+                    return fail("Could not decode WEIGHTS_0.");
                 }
             }
 
@@ -1666,6 +1958,47 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                     };
                 }
 
+                if (skin_index != kNoGltfSkin)
+                {
+                    float weight_sum = 0.0F;
+                    const std::size_t influence_offset = vertex_index * 4U;
+                    const std::size_t joint_count =
+                        result.mesh.skins[skin_index].joint_node_indices.size();
+                    for (std::size_t influence = 0; influence < 4U; ++influence)
+                    {
+                        const float joint_value =
+                            joint_values[influence_offset + influence];
+                        const float weight_value =
+                            weight_values[influence_offset + influence];
+                        if (!std::isfinite(joint_value) ||
+                            joint_value < 0.0F ||
+                            std::floor(joint_value) != joint_value ||
+                            joint_value >= static_cast<float>(joint_count) ||
+                            joint_value > static_cast<float>(
+                                std::numeric_limits<std::uint16_t>::max()))
+                        {
+                            return fail("A JOINTS_0 value is non-finite or outside the active skin joint range.");
+                        }
+                        if (!std::isfinite(weight_value) || weight_value < 0.0F)
+                        {
+                            return fail("A WEIGHTS_0 value is non-finite or negative.");
+                        }
+                        vertex.joints[influence] =
+                            static_cast<std::uint16_t>(joint_value);
+                        vertex.weights[influence] = weight_value;
+                        weight_sum += weight_value;
+                    }
+                    if (!std::isfinite(weight_sum) || weight_sum <= kNormalEpsilon)
+                    {
+                        return fail("A skinned vertex must have a positive finite influence-weight sum.");
+                    }
+                    const float inverse_weight_sum = 1.0F / weight_sum;
+                    for (float& weight : vertex.weights)
+                    {
+                        weight *= inverse_weight_sum;
+                    }
+                }
+
                 for (float value : vertex.position)
                 {
                     if (!std::isfinite(value))
@@ -1714,7 +2047,9 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
             result.mesh.primitives.push_back({
                 static_cast<std::uint32_t>(first_index),
                 static_cast<std::uint32_t>(triangle_indices.size()),
-                material_index
+                material_index,
+                skin_index,
+                mesh_node_index
             });
         }
     }
