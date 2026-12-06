@@ -155,7 +155,7 @@ bool validate_local_resource_uri(
     }
 
     if (decoded_uri.empty() ||
-        decoded_uri.find('\\0') != std::string::npos ||
+        decoded_uri.find('\0') != std::string::npos ||
         decoded_uri.find('\\') != std::string::npos)
     {
         error = std::string(resource_kind) + " has an invalid local path";
@@ -1988,8 +1988,9 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 {
                     return fail("WEIGHTS_0 must be float or normalized unsigned-byte/unsigned-short VEC4 matching POSITION.");
                 }
-                if (skin.joint_node_indices.empty() ||
-                    skin.joint_node_indices.size() > kMaximumJointsPerSkin)
+                if (skin.joints == nullptr ||
+                    skin.joints_count == 0 ||
+                    skin.joints_count > kMaximumJointsPerSkin)
                 {
                     return fail("The active skin has an invalid joint count.");
                 }
