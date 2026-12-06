@@ -111,6 +111,7 @@ private:
     VkExtent2D swapchainExtent_{};
     std::vector<VkImage> swapchainImages_;
     std::vector<VkImageView> swapchainImageViews_;
+    std::vector<VkFramebuffer> framebuffers_;
     std::vector<VkImage> depthImages_;
     std::vector<VkDeviceMemory> depthImageMemories_;
     std::vector<VkImageView> depthImageViews_;
