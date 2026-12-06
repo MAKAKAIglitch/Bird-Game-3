@@ -322,7 +322,12 @@ bool VulkanRenderer::create_swapchain()
         return false;
     }
 
-    const VkSurfaceFormatKHR surfaceFormat = choose_surface_format(formats);
+    VkSurfaceFormatKHR surfaceFormat = choose_surface_format(formats);
+    if (surfaceFormat.format == VK_FORMAT_UNDEFINED)
+    {
+        surfaceFormat.format = VK_FORMAT_B8G8R8A8_UNORM;
+        surfaceFormat.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+    }
 
     VkExtent2D extent{};
     if (capabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max())
@@ -644,6 +649,30 @@ bool VulkanRenderer::draw_frame()
     if (!initialized_)
     {
         return false;
+    }
+
+    int drawableWidth = 0;
+    int drawableHeight = 0;
+    if (!SDL_GetWindowSizeInPixels(window_, &drawableWidth, &drawableHeight))
+    {
+        std::cerr << "SDL_GetWindowSizeInPixels failed: " << SDL_GetError() << '\n';
+        return false;
+    }
+    if (drawableWidth <= 0 || drawableHeight <= 0)
+    {
+        return true;
+    }
+
+    if (framebufferResized_)
+    {
+        if (!recreate_swapchain())
+        {
+            return false;
+        }
+        if (framebufferResized_)
+        {
+            return true;
+        }
     }
 
     const VkResult waitResult = vkWaitForFences(
