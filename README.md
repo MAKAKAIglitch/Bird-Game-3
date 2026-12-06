@@ -28,7 +28,8 @@ The repository currently contains:
 - Swapchain, image views, render pass, framebuffers, command buffers, and frame synchronization.
 - A first Vulkan clear-color frame with swapchain recreation on resize.
 - A pinned Jolt Physics dependency.
-- A small dependency-free self-test.
+- Runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
+- A lightweight self-test and a `--cpu-info` diagnostic command.
 
 There is **not yet a 3D model, playable bird, or game build**. The next renderer milestone is debug geometry, a camera, and a basic outdoor test scene.
 
