@@ -227,7 +227,8 @@ int run_application(const std::filesystem::path* model_path)
             {
                 std::cout << "Rendering the Bird Game 3 flight sandbox with the "
                              "procedural wireframe bird.\n"
-                             "Flight: Space flap, arrows pitch/bank, Q/E yaw.\n";
+                             "Flight: start grounded; hold Space to accelerate and take off. "
+                             "Arrows pitch/bank, Q/E yaw.\n";
             }
             else
             {
