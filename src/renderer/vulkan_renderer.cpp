@@ -2330,6 +2330,360 @@ bool VulkanRenderer::create_mesh_material_descriptors(
 
     return true;
 }
+bool VulkanRenderer::create_mesh_skinning_resources(
+    const assets::GltfMeshData& mesh)
+{
+    cleanup_mesh_skinning_resources();
+
+    constexpr std::size_t kMaximumJointsPerSkin = 256U;
+    constexpr VkDeviceSize kBytesPerJointMatrix = sizeof(float) * 16U;
+    constexpr VkDeviceSize kPaletteRange =
+        kMaximumJointsPerSkin * kBytesPerJointMatrix;
+    constexpr VkDeviceSize kMaximumPaletteBufferBytes =
+        64ULL * 1024ULL * 1024ULL;
+
+    if (meshSkinningDescriptorSetLayout_ == VK_NULL_HANDLE ||
+        meshPrimitives_.size() > 4096U)
+    {
+        std::cerr << "Skinning resources require the descriptor layout and at most 4096 mesh primitives.\n";
+        return false;
+    }
+
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(physicalDevice_, &properties);
+    if (properties.limits.maxStorageBufferRange < kPaletteRange)
+    {
+        std::cerr << "The selected GPU's storage-buffer range is too small for 256 joint matrices.\n";
+        return false;
+    }
+
+    const VkDeviceSize alignment = std::max<VkDeviceSize>(
+        1U, properties.limits.minStorageBufferOffsetAlignment);
+    if (alignment > std::numeric_limits<VkDeviceSize>::max() - (kPaletteRange - 1U))
+    {
+        std::cerr << "The Vulkan storage-buffer alignment overflows the skin palette stride.\n";
+        return false;
+    }
+    meshSkinPaletteStride_ =
+        ((kPaletteRange + alignment - 1U) / alignment) * alignment;
+
+    const std::size_t slot_count = std::max<std::size_t>(
+        meshPrimitives_.size(), 1U);
+    if (meshSkinPaletteStride_ == 0 ||
+        slot_count > kMaximumPaletteBufferBytes / meshSkinPaletteStride_)
+    {
+        std::cerr << "The model requires more than 64 MiB of per-frame skin palette storage.\n";
+        cleanup_mesh_skinning_resources();
+        return false;
+    }
+
+    meshSkinPaletteBufferSize_ =
+        static_cast<VkDeviceSize>(slot_count) * meshSkinPaletteStride_;
+    if (meshSkinPaletteBufferSize_ > std::numeric_limits<std::uint32_t>::max())
+    {
+        std::cerr << "Skin palette dynamic offsets exceed Vulkan's 32-bit offset range.\n";
+        cleanup_mesh_skinning_resources();
+        return false;
+    }
+
+    constexpr std::array<float, 16> identity{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+
+    meshSkinPaletteDynamicOffsets_.resize(meshPrimitives_.size());
+    meshSkinPaletteJointCounts_.resize(meshPrimitives_.size(), 0U);
+    meshSkinPalettes_.resize(meshPrimitives_.size());
+
+    for (std::size_t index = 0; index < meshPrimitives_.size(); ++index)
+    {
+        const VkDeviceSize byte_offset =
+            static_cast<VkDeviceSize>(index) * meshSkinPaletteStride_;
+        if (byte_offset > std::numeric_limits<std::uint32_t>::max())
+        {
+            std::cerr << "A skin palette offset exceeds Vulkan's dynamic-offset range.\n";
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+        meshSkinPaletteDynamicOffsets_[index] =
+            static_cast<std::uint32_t>(byte_offset);
+
+        const std::uint32_t skin_index = meshPrimitives_[index].skin_index;
+        if (skin_index == assets::kNoGltfSkin)
+        {
+            continue;
+        }
+        if (skin_index >= mesh.skins.size())
+        {
+            std::cerr << "A mesh primitive references a skin outside the imported model.\n";
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+
+        const assets::GltfMeshSkin& skin = mesh.skins[skin_index];
+        if (skin.joint_node_indices.empty() ||
+            skin.joint_node_indices.size() > kMaximumJointsPerSkin ||
+            skin.inverse_bind_matrices.size() != skin.joint_node_indices.size())
+        {
+            std::cerr << "A mesh skin has an invalid joint or inverse-bind-matrix count.\n";
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+
+        meshSkinPaletteJointCounts_[index] = skin.joint_node_indices.size();
+        meshSkinPalettes_[index].assign(
+            skin.joint_node_indices.size(), identity);
+    }
+
+    for (std::uint32_t frame = 0; frame < kFramesInFlight; ++frame)
+    {
+        VkBufferCreateInfo bufferInfo{};
+        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+        bufferInfo.size = meshSkinPaletteBufferSize_;
+        bufferInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+        bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+        VkResult result = vkCreateBuffer(
+            device_, &bufferInfo, nullptr, &meshSkinPaletteBuffers_[frame]);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Creating the Vulkan skin palette buffer failed with VkResult "
+                      << result << '\n';
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+
+        VkMemoryRequirements requirements{};
+        vkGetBufferMemoryRequirements(
+            device_, meshSkinPaletteBuffers_[frame], &requirements);
+
+        std::uint32_t memory_type = 0;
+        if (!find_memory_type(
+                requirements.memoryTypeBits,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                memory_type))
+        {
+            std::cerr << "No host-visible Vulkan memory type is available for skin palettes.\n";
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+
+        VkMemoryAllocateInfo allocationInfo{};
+        allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocationInfo.allocationSize = requirements.size;
+        allocationInfo.memoryTypeIndex = memory_type;
+
+        result = vkAllocateMemory(
+            device_, &allocationInfo, nullptr, &meshSkinPaletteMemories_[frame]);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Allocating Vulkan skin palette memory failed with VkResult "
+                      << result << '\n';
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+
+        result = vkBindBufferMemory(
+            device_,
+            meshSkinPaletteBuffers_[frame],
+            meshSkinPaletteMemories_[frame],
+            0);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Binding Vulkan skin palette memory failed with VkResult "
+                      << result << '\n';
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+
+        result = vkMapMemory(
+            device_,
+            meshSkinPaletteMemories_[frame],
+            0,
+            VK_WHOLE_SIZE,
+            0,
+            &meshSkinPaletteMapped_[frame]);
+        if (result != VK_SUCCESS || meshSkinPaletteMapped_[frame] == nullptr)
+        {
+            std::cerr << "Mapping Vulkan skin palette memory failed with VkResult "
+                      << result << '\n';
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+
+        VkPhysicalDeviceMemoryProperties memoryProperties{};
+        vkGetPhysicalDeviceMemoryProperties(physicalDevice_, &memoryProperties);
+        meshSkinPaletteMemoryCoherent_[frame] =
+            (memoryProperties.memoryTypes[memory_type].propertyFlags &
+             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+    }
+
+    const VkDescriptorPoolSize poolSize{
+        VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC,
+        kFramesInFlight
+    };
+    VkDescriptorPoolCreateInfo poolInfo{};
+    poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    poolInfo.maxSets = kFramesInFlight;
+    poolInfo.poolSizeCount = 1;
+    poolInfo.pPoolSizes = &poolSize;
+
+    VkResult result = vkCreateDescriptorPool(
+        device_, &poolInfo, nullptr, &meshSkinningDescriptorPool_);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating the skin palette descriptor pool failed with VkResult "
+                  << result << '\n';
+        cleanup_mesh_skinning_resources();
+        return false;
+    }
+
+    std::array<VkDescriptorSetLayout, kFramesInFlight> layouts{};
+    layouts.fill(meshSkinningDescriptorSetLayout_);
+    VkDescriptorSetAllocateInfo allocateInfo{};
+    allocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocateInfo.descriptorPool = meshSkinningDescriptorPool_;
+    allocateInfo.descriptorSetCount = kFramesInFlight;
+    allocateInfo.pSetLayouts = layouts.data();
+
+    result = vkAllocateDescriptorSets(
+        device_, &allocateInfo, meshSkinningDescriptorSets_.data());
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Allocating per-frame skin palette descriptor sets failed with VkResult "
+                  << result << '\n';
+        cleanup_mesh_skinning_resources();
+        return false;
+    }
+
+    for (std::uint32_t frame = 0; frame < kFramesInFlight; ++frame)
+    {
+        VkDescriptorBufferInfo bufferInfo{};
+        bufferInfo.buffer = meshSkinPaletteBuffers_[frame];
+        bufferInfo.offset = 0;
+        bufferInfo.range = kPaletteRange;
+
+        VkWriteDescriptorSet write{};
+        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        write.dstSet = meshSkinningDescriptorSets_[frame];
+        write.dstBinding = 0;
+        write.dstArrayElement = 0;
+        write.descriptorCount = 1;
+        write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
+        write.pBufferInfo = &bufferInfo;
+
+        vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
+        if (!update_mesh_skinning_buffer(frame))
+        {
+            cleanup_mesh_skinning_resources();
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool VulkanRenderer::update_mesh_skinning_buffer(std::uint32_t frame_index)
+{
+    if (frame_index >= kFramesInFlight ||
+        meshSkinPaletteMapped_[frame_index] == nullptr ||
+        meshSkinPaletteBufferSize_ == 0 ||
+        meshSkinPalettes_.size() != meshSkinPaletteDynamicOffsets_.size())
+    {
+        std::cerr << "Skin palette frame buffer is not initialized.\n";
+        return false;
+    }
+
+    std::memset(
+        meshSkinPaletteMapped_[frame_index],
+        0,
+        static_cast<std::size_t>(meshSkinPaletteBufferSize_));
+
+    auto* destination =
+        static_cast<std::byte*>(meshSkinPaletteMapped_[frame_index]);
+    for (std::size_t index = 0; index < meshSkinPalettes_.size(); ++index)
+    {
+        const auto& palette = meshSkinPalettes_[index];
+        if (palette.empty())
+        {
+            continue;
+        }
+        if (palette.size() > 256U)
+        {
+            std::cerr << "A skin palette exceeds the 256-joint GPU limit.\n";
+            return false;
+        }
+
+        const std::size_t byte_offset =
+            meshSkinPaletteDynamicOffsets_[index];
+        const std::size_t byte_count =
+            palette.size() * sizeof(std::array<float, 16>);
+        if (byte_offset > meshSkinPaletteBufferSize_ ||
+            byte_count > meshSkinPaletteBufferSize_ - byte_offset)
+        {
+            std::cerr << "A skin palette write exceeds the mapped GPU buffer.\n";
+            return false;
+        }
+        std::memcpy(destination + byte_offset, palette.data(), byte_count);
+    }
+
+    if (!meshSkinPaletteMemoryCoherent_[frame_index])
+    {
+        VkMappedMemoryRange range{};
+        range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        range.memory = meshSkinPaletteMemories_[frame_index];
+        range.offset = 0;
+        range.size = VK_WHOLE_SIZE;
+        const VkResult result =
+            vkFlushMappedMemoryRanges(device_, 1, &range);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Flushing Vulkan skin palette memory failed with VkResult "
+                      << result << '\n';
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool VulkanRenderer::set_skinning_palettes(
+    const std::vector<std::vector<std::array<float, 16>>>& palettes)
+{
+    if (!staticMeshLoaded_ ||
+        palettes.size() != meshSkinPaletteJointCounts_.size() ||
+        palettes.size() != meshPrimitives_.size())
+    {
+        return false;
+    }
+
+    for (std::size_t primitive_index = 0;
+         primitive_index < palettes.size(); ++primitive_index)
+    {
+        if (palettes[primitive_index].size() !=
+            meshSkinPaletteJointCounts_[primitive_index])
+        {
+            return false;
+        }
+        for (const auto& matrix : palettes[primitive_index])
+        {
+            for (float value : matrix)
+            {
+                if (!std::isfinite(value))
+                {
+                    return false;
+                }
+            }
+        }
+    }
+
+    meshSkinPalettes_ = palettes;
+    return true;
+}
+
 bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
 {
     if (!initialized_ || device_ == VK_NULL_HANDLE ||
