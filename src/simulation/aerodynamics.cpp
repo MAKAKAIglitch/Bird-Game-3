@@ -88,7 +88,15 @@ bool valid_parameters(const FlightParameters& p) noexcept
            p.minimum_takeoff_wingbeat >= 0.0 &&
            p.minimum_takeoff_wingbeat <= 1.0 &&
            std::isfinite(p.ground_roll_resistance_mps2) &&
-           p.ground_roll_resistance_mps2 >= 0.0;
+           p.ground_roll_resistance_mps2 >= 0.0 &&
+           std::isfinite(p.ground_acceleration_mps2) &&
+           p.ground_acceleration_mps2 >= 0.0 &&
+           std::isfinite(p.ground_braking_mps2) &&
+           p.ground_braking_mps2 >= 0.0 &&
+           std::isfinite(p.ground_turn_rate_rad_s) &&
+           p.ground_turn_rate_rad_s >= 0.0 &&
+           std::isfinite(p.ground_lateral_friction_per_s) &&
+           p.ground_lateral_friction_per_s >= 0.0;
 }
 
 void make_body_basis(const EulerAngles& angles, Vec3& forward, Vec3& right, Vec3& up) noexcept
@@ -149,7 +157,9 @@ bool evaluate_flight_forces(
         (environment.ground_plane_enabled && !std::isfinite(environment.ground_height_m)) ||
         !std::isfinite(environment.air_density_kg_m3) || environment.air_density_kg_m3 <= 0.0 ||
         !std::isfinite(control.wingbeat) || !std::isfinite(control.pitch) ||
-        !std::isfinite(control.roll) || !std::isfinite(control.yaw))
+        !std::isfinite(control.roll) || !std::isfinite(control.yaw) ||
+        !std::isfinite(control.ground_throttle) ||
+        !std::isfinite(control.ground_steer))
     {
         return false;
     }
@@ -233,6 +243,21 @@ bool step_flight(
     const Vec3 acceleration = multiply(forces.total_force_n, 1.0 / parameters.mass_kg);
     next_state.velocity_mps = add(
         next_state.velocity_mps, multiply(acceleration, delta_time_s));
+
+    if (environment.ground_plane_enabled && state.grounded)
+    {
+        const double ground_yaw = state.orientation.yaw_rad;
+        const double ground_acceleration =
+            control.ground_throttle >= 0.0
+                ? parameters.ground_acceleration_mps2
+                : parameters.ground_braking_mps2;
+        const double ground_delta =
+            std::clamp(control.ground_throttle, -1.0, 1.0) *
+            ground_acceleration * delta_time_s;
+        next_state.velocity_mps.x += std::cos(ground_yaw) * ground_delta;
+        next_state.velocity_mps.y += std::sin(ground_yaw) * ground_delta;
+    }
+
     next_state.position_m = add(
         next_state.position_m, multiply(next_state.velocity_mps, delta_time_s));
 
@@ -268,6 +293,32 @@ bool step_flight(
                     next_state.velocity_mps.x *= speed_scale;
                     next_state.velocity_mps.y *= speed_scale;
                 }
+
+                const double yaw = next_state.orientation.yaw_rad;
+                const double right_x = -std::sin(yaw);
+                const double right_y = std::cos(yaw);
+                const double lateral_speed =
+                    next_state.velocity_mps.x * right_x +
+                    next_state.velocity_mps.y * right_y;
+                const double lateral_blend = std::clamp(
+                    parameters.ground_lateral_friction_per_s * delta_time_s,
+                    0.0,
+                    1.0);
+                next_state.velocity_mps.x -= right_x * lateral_speed * lateral_blend;
+                next_state.velocity_mps.y -= right_y * lateral_speed * lateral_blend;
+
+                const double steering_speed_factor = std::clamp(
+                    horizontal_speed / 1.5, 0.25, 1.0);
+                next_state.orientation.yaw_rad = wrap_angle(
+                    next_state.orientation.yaw_rad +
+                    std::clamp(control.ground_steer, -1.0, 1.0) *
+                        parameters.ground_turn_rate_rad_s *
+                        steering_speed_factor * delta_time_s);
+                next_state.orientation.pitch_rad = 0.0;
+                next_state.orientation.roll_rad = 0.0;
+                next_state.angular_velocity_rad_s.x = 0.0;
+                next_state.angular_velocity_rad_s.y = 0.0;
+                next_state.angular_velocity_rad_s.z = 0.0;
             }
         }
         else if (next_state.position_m.z <= contact_height &&
