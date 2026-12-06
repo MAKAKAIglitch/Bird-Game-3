@@ -273,13 +273,22 @@ bool step_flight(
             environment.ground_height_m + parameters.ground_clearance_m;
         if (state.grounded)
         {
+            // Require a fresh wingbeat press after landing. Releasing below the
+            // takeoff threshold arms the next launch, but cannot launch this step.
+            if (control.wingbeat < parameters.minimum_takeoff_wingbeat)
+            {
+                next_state.takeoff_armed = true;
+            }
+
             const bool can_take_off =
+                state.takeoff_armed &&
                 control.wingbeat >= parameters.minimum_takeoff_wingbeat &&
                 forces.airspeed_mps >= parameters.minimum_takeoff_speed_mps &&
                 forces.total_force_n.z > 0.0;
             if (can_take_off)
             {
                 next_state.grounded = false;
+                next_state.takeoff_armed = false;
             }
             else
             {
