@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(BirdGame3
-    VERSION 0.15.0
+    VERSION 0.16.0
     DESCRIPTION "Open-source open-world bird flight and combat game"
     LANGUAGES CXX
 )
@@ -132,6 +132,7 @@ if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
         src/assets/cgltf_impl.cpp
         src/assets/stb_image_impl.cpp
         src/assets/gltf_asset.cpp
+        src/assets/gltf_flight_animator.cpp
     )
     target_include_directories(bg3_assets PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src
