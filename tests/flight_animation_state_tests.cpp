@@ -216,6 +216,59 @@ bool test_ground_contact_events_drive_one_shot_states()
                    "finished landing should return to grounded idle");
 }
 
+bool test_ground_walk_uses_speed_hysteresis()
+{
+    FlightAnimationStateController controller;
+    AeroTelemetry telemetry{};
+
+    if (!require(controller.update(telemetry, 0.0, true,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   true, 0.17) == FlightAnimationState::idle,
+                 "ground walk should not start below the entry threshold"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(telemetry, 0.0, true,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   true, 0.19) == FlightAnimationState::walking,
+                 "ground speed above the entry threshold should start walking"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(telemetry, 0.0, true,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   true, 0.15) == FlightAnimationState::walking,
+                 "walking should persist while speed remains above the lower exit threshold"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(telemetry, 0.0, true,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   true, 0.09) == FlightAnimationState::idle,
+                 "walking should stop below the lower exit threshold"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(telemetry, 0.0, true,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   true, 0.15) == FlightAnimationState::idle,
+                 "idle should persist until speed exceeds the higher entry threshold"))
+    {
+        return false;
+    }
+
+    return require(controller.update(
+                        telemetry, 0.0, true,
+                        bg3::simulation::FlightContactEvent::none,
+                        true, std::numeric_limits<double>::quiet_NaN()) ==
+                        FlightAnimationState::idle,
+                    "non-finite ground speed should safely select idle");
+}
+
 bool test_state_names_are_stable()
 {
     return require(
@@ -255,6 +308,7 @@ int main()
         !test_flapping_uses_smoothed_weight_with_hysteresis() ||
         !test_stall_has_priority_and_recovers() ||
         !test_ground_contact_events_drive_one_shot_states() ||
+        !test_ground_walk_uses_speed_hysteresis() ||
         !test_non_finite_inputs_are_sanitized() ||
         !test_state_names_are_stable())
     {
