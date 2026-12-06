@@ -8,6 +8,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Select a custom C++20 + Vulkan runtime architecture.
 - [x] Add a CMake project and a lightweight self-test.
 - [x] Pin SDL3 and Jolt Physics dependencies and document their licenses.
+- [x] Add runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
+- [x] Add a manually triggered Linux build workflow (not run automatically on every push).
 - [ ] Add a reproducible build check on Windows and Linux.
 
 ## M1 — Vulkan renderer bootstrap
