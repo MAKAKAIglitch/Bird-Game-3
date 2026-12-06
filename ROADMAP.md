@@ -33,10 +33,10 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Add pitch, roll, and yaw control torques with angular damping.
 - [x] Add deterministic tests for the force model and integration step.
 - [x] Add a reusable fixed-step clock with a bounded catch-up budget and backlog reporting.
-- [ ] Connect the fixed-step clock to the application loop and flight controls.
-- [ ] Add debug visualization of aerodynamic forces.
+- [x] Connect the 120 Hz fixed-step clock to the application loop and keyboard flight controls.
+- [ ] Add debug visualization of aerodynamic forces and telemetry.
 - [ ] Capture baseline CPU timings on documented hardware.
-- [ ] Connect the model to a controllable test bird in the rendered scene.
+- [x] Connect flight state and interpolated transforms to the controllable wireframe bird placeholder (articulated wing animation remains future work).
 
 **Acceptance:** one bird can take off, glide, turn, stall, recover, and land in a repeatable test scene.
 
