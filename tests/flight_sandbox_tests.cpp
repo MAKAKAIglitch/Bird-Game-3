@@ -204,6 +204,72 @@ bool test_wingbeat_phase_is_interpolated_for_rendering()
                    "wingbeat phase should include the fractional render remainder");
 }
 
+bool test_visual_wingbeat_amount_eases_in_and_out()
+{
+    bg3::simulation::FlightSandbox sandbox;
+    bg3::simulation::FlightControl controls{};
+    controls.wingbeat = 1.0;
+    if (!require(sandbox.set_controls(controls), "wingbeat control should be accepted"))
+    {
+        return false;
+    }
+
+    auto result = sandbox.advance(1.0 / 120.0);
+    const double first_amount = sandbox.interpolated_wingbeat_amount();
+    if (!require(!result.invalid_input && !result.callback_failed,
+                 "first wingbeat envelope step should advance") ||
+        !require(first_amount > 0.0 && first_amount < 1.0,
+                 "visual wingbeat should ease in instead of snapping to full amplitude"))
+    {
+        return false;
+    }
+
+    for (int frame = 0; frame < 8; ++frame)
+    {
+        result = sandbox.advance(1.0 / 60.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "wingbeat envelope should continue advancing"))
+        {
+            return false;
+        }
+    }
+    if (!require(near(sandbox.interpolated_wingbeat_amount(), 1.0, 1.0e-7),
+                 "visual wingbeat should reach full amplitude smoothly"))
+    {
+        return false;
+    }
+
+    const double phase_before_release = sandbox.wingbeat_phase_rad();
+    controls.wingbeat = 0.0;
+    if (!require(sandbox.set_controls(controls), "wingbeat release should be accepted"))
+    {
+        return false;
+    }
+    result = sandbox.advance(1.0 / 120.0);
+    const double released_amount = sandbox.interpolated_wingbeat_amount();
+    if (!require(!result.invalid_input && !result.callback_failed,
+                 "wingbeat release step should advance") ||
+        !require(released_amount > 0.0 && released_amount < 1.0,
+                 "visual wingbeat should ease out instead of snapping to bind pose") ||
+        !require(near(sandbox.wingbeat_phase_rad(), phase_before_release, 1.0e-7),
+                 "wingbeat phase should hold while the wings blend back to neutral"))
+    {
+        return false;
+    }
+
+    for (int frame = 0; frame < 8; ++frame)
+    {
+        result = sandbox.advance(1.0 / 60.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "wingbeat release envelope should continue advancing"))
+        {
+            return false;
+        }
+    }
+    return require(near(sandbox.interpolated_wingbeat_amount(), 0.0, 1.0e-7),
+                   "visual wingbeat should return fully to the bind-pose blend");
+}
+
 bool test_interpolated_state_stays_between_fixed_steps()
 {
     bg3::simulation::FlightSandbox sandbox;
@@ -235,7 +301,8 @@ int main()
         !test_fixed_step_is_independent_of_render_frame_partition() ||
         !test_interpolated_state_stays_between_fixed_steps() ||
         !test_wingbeat_phase_is_interpolated_for_rendering() ||
-        !test_wingbeat_phase_uses_fixed_simulation_time())
+        !test_wingbeat_phase_uses_fixed_simulation_time() ||
+        !test_visual_wingbeat_amount_eases_in_and_out())
     {
         return 1;
     }
