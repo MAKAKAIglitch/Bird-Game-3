@@ -1,0 +1,36 @@
+#pragma once
+
+#include "simulation/aerodynamics.hpp"
+#include "simulation/fixed_step_clock.hpp"
+
+namespace bg3::simulation
+{
+class FlightSandbox
+{
+public:
+    FlightSandbox() noexcept;
+
+    // Controls are clamped to their physical input ranges. Non-finite input is rejected.
+    bool set_controls(const FlightControl& controls) noexcept;
+    [[nodiscard]] FixedStepResult advance(double frame_delta_s) noexcept;
+
+    void reset() noexcept;
+
+    [[nodiscard]] FlightState interpolated_state() const noexcept;
+    [[nodiscard]] const FlightState& state() const noexcept;
+    [[nodiscard]] const FlightControl& controls() const noexcept;
+    [[nodiscard]] const AeroTelemetry& telemetry() const noexcept;
+
+private:
+    static bool step_callback(void* user_data, double fixed_delta_time_s) noexcept;
+    bool step(double fixed_delta_time_s) noexcept;
+
+    FixedStepClock clock_{};
+    FlightParameters parameters_{};
+    FlightEnvironment environment_{};
+    FlightState previous_state_{};
+    FlightState current_state_{};
+    FlightControl controls_{};
+    AeroTelemetry telemetry_{};
+};
+} // namespace bg3::simulation
