@@ -9,7 +9,7 @@ A dependency-free aerodynamic module implements an initial force model and has i
 ## Requirements
 
 - CMake 3.24 or newer.
-- Git for FetchContent dependencies when building the game executable.
+- Git for FetchContent dependencies when building the game executable or asset tools.
 - C++20 compiler:
   - Windows: Visual Studio 2022 (MSVC).
   - Linux: GCC 12+ or Clang 16+.
@@ -119,6 +119,7 @@ CMake FetchContent downloads pinned releases from official upstream repositories
 
 - SDL 3.4.22 — window/input and Vulkan surface integration.
 - Jolt Physics 5.7.0 — rigid-body physics and collision detection.
+- cgltf 1.15 — glTF/GLB parsing for the asset inspector.
 
 Vulkan headers and loader come from the system Vulkan SDK / development packages.
 
