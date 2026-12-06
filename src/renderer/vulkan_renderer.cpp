@@ -1545,43 +1545,41 @@ bool VulkanRenderer::record_command_buffer(
         camera_.view_projection(aspectRatio);
     std::array<float, 32> sceneConstants{};
     std::copy(viewProjection.begin(), viewProjection.end(), sceneConstants.begin());
-    sceneConstants[16] = 1.0F;
-    sceneConstants[21] = 1.0F;
-    sceneConstants[26] = 1.0F;
-    sceneConstants[31] = 1.0F;
 
-    vkCmdPushConstants(
-        commandBuffer,
-        graphicsPipelineLayout_,
-        VK_SHADER_STAGE_VERTEX_BIT,
-        0,
-        static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
-        sceneConstants.data());
-    if (birdFirstVertex_ > 0)
+    const renderer::Matrix4f identityModel{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+    const auto draw_range = [&](const renderer::Matrix4f& model,
+                                std::uint32_t first_vertex,
+                                std::uint32_t vertex_count)
     {
-        vkCmdDraw(commandBuffer, birdFirstVertex_, 1, 0, 0);
-    }
+        if (vertex_count == 0)
+        {
+            return;
+        }
 
-    std::copy(
-        birdModelMatrix_.begin(),
-        birdModelMatrix_.end(),
-        sceneConstants.begin() + 16);
-    vkCmdPushConstants(
-        commandBuffer,
-        graphicsPipelineLayout_,
-        VK_SHADER_STAGE_VERTEX_BIT,
-        0,
-        static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
-        sceneConstants.data());
-    if (birdVertexCount_ > 0)
-    {
-        vkCmdDraw(
+        std::copy(model.begin(), model.end(), sceneConstants.begin() + 16);
+        vkCmdPushConstants(
             commandBuffer,
-            birdVertexCount_,
-            1,
-            birdFirstVertex_,
-            0);
-    }
+            graphicsPipelineLayout_,
+            VK_SHADER_STAGE_VERTEX_BIT,
+            0,
+            static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
+            sceneConstants.data());
+        vkCmdDraw(commandBuffer, vertex_count, 1, first_vertex, 0);
+    };
+
+    draw_range(identityModel, 0, birdFirstVertex_);
+    draw_range(birdModelMatrix_, birdFirstVertex_, birdBodyVertexCount_);
+    draw_range(
+        leftWingModelMatrix_, leftWingFirstVertex_, leftWingVertexCount_);
+    draw_range(
+        rightWingModelMatrix_, rightWingFirstVertex_, rightWingVertexCount_);
+    draw_range(
+        birdModelMatrix_, birdTailFirstVertex_, birdTailVertexCount_);
     vkCmdEndRenderPass(commandBuffer);
 
     result = vkEndCommandBuffer(commandBuffer);
@@ -1967,7 +1965,10 @@ void VulkanRenderer::update_camera(float delta_time_s)
     camera_.move(movement, delta_time_s);
 }
 
-void VulkanRenderer::set_bird_state(const simulation::FlightState& state) noexcept
+void VulkanRenderer::set_bird_state(
+    const simulation::FlightState& state,
+    double wingbeat_phase_rad,
+    double wingbeat_amount) noexcept
 {
     const auto& position = state.position_m;
     const auto& angles = state.orientation;
@@ -2033,6 +2034,12 @@ void VulkanRenderer::set_bird_state(const simulation::FlightState& state) noexce
     }
 
     birdModelMatrix_ = nextModel;
+    const float flapAngle = renderer::wing_flap_angle(
+        wingbeat_phase_rad, wingbeat_amount);
+    leftWingModelMatrix_ = renderer::make_wing_model_matrix(
+        birdModelMatrix_, -1.0F, flapAngle);
+    rightWingModelMatrix_ = renderer::make_wing_model_matrix(
+        birdModelMatrix_, 1.0F, flapAngle);
     lastBirdPosition_ = position;
     hasLastBirdPosition_ = true;
 }
