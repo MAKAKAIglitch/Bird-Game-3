@@ -1,6 +1,7 @@
 #include "renderer/debug_wing.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cmath>
 
 namespace bg3::renderer
@@ -8,7 +9,6 @@ namespace bg3::renderer
 namespace
 {
 constexpr float kMaximumFlapAngle = 0.72F;
-constexpr float kWingRootX = 0.20F;
 constexpr float kWingRootY = 0.16F;
 constexpr float kWingRootZ = 0.10F;
 
@@ -74,9 +74,7 @@ Matrix4f make_wing_model_matrix(
         1.0F
     };
 
-    // Rotation is about the x-axis. The local pivot's x coordinate is
-    // unchanged, so no additional x translation is needed.
-    static_cast<void>(kWingRootX);
+    // Rotation is about the x-axis, so the pivot's x coordinate is unchanged.
     return multiply(bird_model, local);
 }
 } // namespace bg3::renderer
