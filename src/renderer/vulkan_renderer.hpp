@@ -63,6 +63,8 @@ private:
     SDL_Window* window_ = nullptr;
 
     VkInstance instance_ = VK_NULL_HANDLE;
+    VkDebugUtilsMessengerEXT debugMessenger_ = VK_NULL_HANDLE;
+    bool validationEnabled_ = false;
     VkSurfaceKHR surface_ = VK_NULL_HANDLE;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     std::uint32_t graphicsQueueFamily_ = 0;
