@@ -30,7 +30,7 @@ The validation layer is supplied by the Vulkan SDK or a distribution package; it
     cmake --build build-debug --parallel 4
     ctest --test-dir build-debug --output-on-failure
 
-Set `-DBG3_ENABLE_VULKAN_VALIDATION=OFF` to disable the feature at compile time. Release builds do not enable the validation layer. The manual GitHub Actions workflow compiles and tests both Debug and Release configurations, but it does not launch a graphical Vulkan session.
+Set `-DBG3_ENABLE_VULKAN_VALIDATION=OFF` to disable the feature at compile time. Release builds do not enable the validation layer. GitHub Actions runs the complete Linux game build and test suite in Debug and Release configurations, plus a Windows MSVC job for the platform-independent simulation and renderer tests. CI does not launch a graphical Vulkan session or build the Windows Vulkan executable.
 
 ## Build and test only the simulation module
 
@@ -107,6 +107,19 @@ It should open a window, print the selected Vulkan GPU, and render the debug gri
 ## Windows
 
 Install Visual Studio 2022 with the Desktop development with C++ workload, CMake, Git, and the official Vulkan SDK from LunarG. The SDK's Bin directory must be available so CMake can find glslangValidator.
+
+### Quick launch
+
+From the repository root, double-click `run.bat` or execute it in Command Prompt:
+
+    run.bat
+
+The launcher configures a Release build in `build/`, builds only the `birdgame` target, and starts the game. It forwards any command-line arguments to the executable, for example:
+
+    run.bat --model assets/prototype_pigeon.gltf
+
+The launcher defaults `BG3_BUILD_JOLT` to `OFF` because Jolt is currently a future integration dependency and is not required by the active game runtime. To include it in the build, set `BG3_BUILD_JOLT_OVERRIDE=ON` before launching. The build is incremental; later launches reuse the existing build directory.
+
 
 Open a Developer PowerShell in the repository root:
 
