@@ -22,6 +22,7 @@ if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
         GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
         GIT_TAG v1.15
         GIT_SHALLOW TRUE
+        GIT_CONFIG http.version=HTTP/1.1
         SOURCE_SUBDIR _bg3_no_cmake
     )
     FetchContent_MakeAvailable(cgltf)
@@ -31,6 +32,7 @@ if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
         stb
         GIT_REPOSITORY https://github.com/nothings/stb.git
         GIT_TAG 6b5799bae8a1fe3792691ef4b72ae26434c3e799
+        GIT_CONFIG http.version=HTTP/1.1
         SOURCE_SUBDIR _bg3_no_cmake
     )
     FetchContent_MakeAvailable(stb)
@@ -50,6 +52,7 @@ if(BG3_BUILD_GAME)
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
         GIT_TAG release-3.4.22
         GIT_SHALLOW TRUE
+        GIT_CONFIG http.version=HTTP/1.1
     )
     FetchContent_MakeAvailable(SDL3)
 
@@ -122,6 +125,7 @@ if(BG3_BUILD_GAME AND BG3_BUILD_JOLT)
         GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
         GIT_TAG v5.7.0
         GIT_SHALLOW TRUE
+        GIT_CONFIG http.version=HTTP/1.1
         SOURCE_SUBDIR Build
     )
     FetchContent_MakeAvailable(JoltPhysics)
