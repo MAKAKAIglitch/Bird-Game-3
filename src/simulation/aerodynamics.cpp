@@ -330,10 +330,15 @@ bool step_flight(
         }
     }
 
+    const bool using_ground_controls =
+        environment.ground_plane_enabled && state.grounded;
     const Vec3 angular_torque{
-        clamp_control(control.pitch, -1.0, 1.0) * parameters.control_torque_nm.x,
-        clamp_control(control.roll, -1.0, 1.0) * parameters.control_torque_nm.y,
-        clamp_control(control.yaw, -1.0, 1.0) * parameters.control_torque_nm.z};
+        using_ground_controls ? 0.0 :
+            clamp_control(control.pitch, -1.0, 1.0) * parameters.control_torque_nm.x,
+        using_ground_controls ? 0.0 :
+            clamp_control(control.roll, -1.0, 1.0) * parameters.control_torque_nm.y,
+        using_ground_controls ? 0.0 :
+            clamp_control(control.yaw, -1.0, 1.0) * parameters.control_torque_nm.z};
     const Vec3 angular_damping = multiply(
         next_state.angular_velocity_rad_s, parameters.angular_damping_nm_per_rad_s);
     const Vec3 angular_acceleration{
