@@ -46,15 +46,13 @@ if(BG3_BUILD_GAME)
     # Vulkan is supplied by the system Vulkan SDK / loader packages.
     find_package(Vulkan REQUIRED)
 
-    # Compile GLSL shaders to SPIR-V with the SDK compiler.
-    find_program(BG3_GLSLC NAMES glslc
-        HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin")
+    # Compile GLSL shaders to SPIR-V with the Khronos reference compiler.
     find_program(BG3_GLSLANG_VALIDATOR NAMES glslangValidator
         HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin")
-    if(NOT BG3_GLSLC AND NOT BG3_GLSLANG_VALIDATOR)
+    if(NOT BG3_GLSLANG_VALIDATOR)
         message(FATAL_ERROR
-            "Bird Game 3 requires glslc or glslangValidator to compile Vulkan shaders. "
-            "Install the Vulkan SDK and reconfigure.")
+            "Bird Game 3 requires glslangValidator to compile Vulkan shaders. "
+            "Install the Vulkan SDK or your distribution's glslang package.")
     endif()
 
     set(BG3_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
@@ -69,30 +67,18 @@ if(BG3_BUILD_GAME)
         get_filename_component(BG3_SHADER_NAME "${BG3_SHADER_SOURCE}" NAME)
         set(BG3_SHADER_OUTPUT "${BG3_SHADER_OUTPUT_DIR}/${BG3_SHADER_NAME}.spv")
 
-        if(BG3_GLSLC)
-            add_custom_command(
-                OUTPUT "${BG3_SHADER_OUTPUT}"
-                COMMAND "${BG3_GLSLC}" --target-env=vulkan1.0 -O
-                        -o "${BG3_SHADER_OUTPUT}"
-                        "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
-                DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
-                VERBATIM
-                COMMENT "Compiling ${BG3_SHADER_SOURCE} to SPIR-V"
-            )
-        else()
-            get_filename_component(BG3_SHADER_STAGE "${BG3_SHADER_SOURCE}" EXT)
-            string(SUBSTRING "${BG3_SHADER_STAGE}" 1 -1 BG3_SHADER_STAGE)
-            add_custom_command(
-                OUTPUT "${BG3_SHADER_OUTPUT}"
-                COMMAND "${BG3_GLSLANG_VALIDATOR}" -V --target-env vulkan1.0
-                        -S "${BG3_SHADER_STAGE}"
-                        -o "${BG3_SHADER_OUTPUT}"
-                        "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
-                DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
-                VERBATIM
-                COMMENT "Compiling ${BG3_SHADER_SOURCE} to SPIR-V"
-            )
-        endif()
+        get_filename_component(BG3_SHADER_STAGE "${BG3_SHADER_SOURCE}" EXT)
+        string(SUBSTRING "${BG3_SHADER_STAGE}" 1 -1 BG3_SHADER_STAGE)
+        add_custom_command(
+            OUTPUT "${BG3_SHADER_OUTPUT}"
+            COMMAND "${BG3_GLSLANG_VALIDATOR}" -V --target-env vulkan1.0
+                    -S "${BG3_SHADER_STAGE}"
+                    -o "${BG3_SHADER_OUTPUT}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
+            VERBATIM
+            COMMENT "Compiling ${BG3_SHADER_SOURCE} to SPIR-V"
+        )
 
         list(APPEND BG3_SHADER_BINARIES "${BG3_SHADER_OUTPUT}")
     endforeach()
