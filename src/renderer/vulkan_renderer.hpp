@@ -56,7 +56,7 @@ private:
     bool create_logical_device();
     bool create_mesh_descriptor_set_layout();
     bool create_mesh_skinning_descriptor_set_layout();
-    bool create_mesh_skinning_resources();
+    bool create_mesh_skinning_resources(const assets::GltfMeshData& mesh);
     bool update_mesh_skinning_buffer(std::uint32_t frame_index);
     bool create_swapchain();
     bool create_image_views();
@@ -142,6 +142,7 @@ private:
     VkDeviceSize meshSkinPaletteStride_ = 0;
     VkDeviceSize meshSkinPaletteBufferSize_ = 0;
     std::vector<std::uint32_t> meshSkinPaletteDynamicOffsets_;
+    std::vector<std::size_t> meshSkinPaletteJointCounts_;
     std::vector<std::vector<std::array<float, 16>>> meshSkinPalettes_;
     std::uint32_t debugVertexCount_ = 0;
     std::array<VkBuffer, kFramesInFlight> forceVertexBuffers_{};
