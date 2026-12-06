@@ -2,6 +2,7 @@
 
 #include "platform/cpu_features.hpp"
 #include "renderer/vulkan_renderer.hpp"
+#include "simulation/flight_sandbox.hpp"
 
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
@@ -12,7 +13,7 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.5.0";
+constexpr std::string_view kVersion = "0.6.0";
 
 void print_cpu_features()
 {
@@ -75,9 +76,13 @@ int run_application()
         }
         else
         {
-            std::cout << "Rendering the Bird Game 3 Vulkan debug scene.\n"
-                         "Controls: WASD move, Space/Ctrl vertical, Shift boost, "
+            std::cout << "Rendering the Bird Game 3 flight sandbox.\n"
+                         "Flight: Space flap, arrows pitch/bank, Q/E yaw. "
+                         "Camera: WASD move, R/F vertical, Shift boost, "
                          "hold right mouse to look, Escape releases mouse.\n";
+
+            bg3::simulation::FlightSandbox flight;
+            renderer.set_bird_state(flight.interpolated_state());
 
             bool running = true;
             SDL_Event event{};
@@ -102,7 +107,46 @@ int run_application()
                     }
                 }
 
-                renderer.update_camera(deltaTime);
+                const bool* keyboard = SDL_GetKeyboardState(nullptr);
+                if (keyboard != nullptr)
+                {
+                    bg3::simulation::FlightControl controls{};
+                    controls.wingbeat =
+                        static_cast<double>(keyboard[SDL_SCANCODE_SPACE]);
+                    controls.pitch =
+                        static_cast<double>(keyboard[SDL_SCANCODE_UP]) -
+                        static_cast<double>(keyboard[SDL_SCANCODE_DOWN]);
+                    controls.roll =
+                        static_cast<double>(keyboard[SDL_SCANCODE_RIGHT]) -
+                        static_cast<double>(keyboard[SDL_SCANCODE_LEFT]);
+                    controls.yaw =
+                        static_cast<double>(keyboard[SDL_SCANCODE_E]) -
+                        static_cast<double>(keyboard[SDL_SCANCODE_Q]);
+
+                    if (!flight.set_controls(controls))
+                    {
+                        std::cerr << "Flight controls contain invalid values.\n";
+                        exitCode = 1;
+                        running = false;
+                    }
+                }
+
+                if (running)
+                {
+                    const bg3::simulation::FixedStepResult simulationResult =
+                        flight.advance(static_cast<double>(deltaTime));
+                    if (simulationResult.invalid_input || simulationResult.callback_failed)
+                    {
+                        std::cerr << "Flight simulation step failed.\n";
+                        exitCode = 1;
+                        running = false;
+                    }
+                    else
+                    {
+                        renderer.set_bird_state(flight.interpolated_state());
+                        renderer.update_camera(deltaTime);
+                    }
+                }
 
                 if (running && !renderer.draw_frame())
                 {
