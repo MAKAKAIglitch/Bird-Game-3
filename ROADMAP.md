@@ -49,6 +49,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Evaluate and pin the MIT-licensed cgltf 1.15 glTF 2.0 parser.
 - [x] Add a command-line glTF/GLB inspector for meshes, materials, vertex attributes, skins, joints, and animation channels.
 - [x] Add a CPU runtime importer for active-scene triangle geometry, node transforms, and Y-up to Z-up conversion.
+- [x] Add a Vulkan triangle pipeline and staged device-local vertex/index upload for optional static glTF meshes (GPU runtime verification pending).
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [ ] Import a detailed pigeon model with materials and skeleton using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
@@ -82,4 +83,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Run Debug builds with Vulkan validation layers and verify the debug scene on Windows and Linux. In parallel, connect the fixed-step clock and aerodynamic module to a controllable flight sandbox, then begin runtime glTF mesh/material upload. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene on Windows and Linux. In parallel, connect the fixed-step clock and aerodynamic module to a controllable flight sandbox, then verify the static glTF mesh pipeline and continue with runtime materials/textures. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
