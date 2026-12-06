@@ -311,6 +311,9 @@ int run_application(const std::filesystem::path* model_path)
                     {
                         controls.ground_throttle = forward_input;
                         controls.ground_steer = steering_input;
+                        controls.ground_pitch =
+                            static_cast<double>(keyboard[SDL_SCANCODE_E]) -
+                            static_cast<double>(keyboard[SDL_SCANCODE_Q]);
                     }
                     else
                     {
