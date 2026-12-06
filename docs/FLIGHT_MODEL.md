@@ -36,7 +36,8 @@ Pitch, roll, and yaw inputs apply configurable control torques against simple an
 
 ## Current limitations
 
-- Wingbeat is currently an average thrust control, not a time-resolved wing-stroke force simulation. A deterministic 6 Hz phase drives a separate wireframe wing animation and is interpolated for rendering, but that animation does not yet deform the aerodynamic model.
+- Wingbeat is currently an average thrust control, not a time-resolved wing-stroke force simulation. A deterministic 6 Hz phase drives the visible wing animation and is interpolated for rendering, but that animation does not yet deform the aerodynamic model.
+- `FlightAnimationStateController` selects IDLE, FLAP, GLIDE, or STALL from aerodynamic telemetry and the smoothed wingbeat envelope. Separate enter/exit thresholds add hysteresis; this is a presentation state selector, not a physical state model. The bundled pigeon currently has only the flap clip, so the other states use the bind pose until matching clips are authored.
 - There is no dynamic stall, unsteady airflow, vortex wake, feather deformation, or phase-resolved aerodynamic wing-stroke simulation yet. The visible wing motion is a separate rigid-section debug animation.
 - Starter parameters are tuning defaults, not measured species data. Each species needs a calibrated profile.
 - The renderer can display scaled Lift, Drag, Thrust, and Weight vectors in the scene; press V to toggle them. These vectors are debug visualization, not a calibrated UI scale.
@@ -46,6 +47,6 @@ Pitch, roll, and yaw inputs apply configurable control torques against simple an
 
 ## Validation
 
-The aerodynamic test executable checks gravity, positive lift, drag direction, wind-relative airspeed, wingbeat thrust, fixed-step integration, control torque, stall detection, and rejection of invalid input. The flight-sandbox tests cover input clamping, non-finite input rejection, simulation advancement, render-rate independence, state interpolation, and wingbeat-phase interpolation. The debug-force tests cover vector geometry, color assignment, scale, and invalid input handling. CTest exposes these as `birdgame_aerodynamics_tests` and `birdgame_flight_sandbox_tests`.
+The aerodynamic test executable checks gravity, positive lift, drag direction, wind-relative airspeed, wingbeat thrust, fixed-step integration, control torque, stall detection, and rejection of invalid input. The flight-sandbox tests cover input clamping, non-finite input rejection, simulation advancement, render-rate independence, state interpolation, and wingbeat-phase interpolation. The animation-state tests cover state priority, flap and airspeed hysteresis, stall recovery, non-finite inputs, and reset behavior. The debug-force tests cover vector geometry, color assignment, scale, and invalid input handling. CTest exposes these as `birdgame_aerodynamics_tests`, `birdgame_flight_sandbox_tests`, and `birdgame_flight_animation_state_tests`.
 
-The next steps are calibrated species-specific parameter profiles, a numeric in-scene telemetry overlay, skeletal/feather articulation, phase-resolved wing forces, and repeatable takeoff/glide/turn/stall/recovery/landing scenarios.
+The next steps are calibrated species-specific parameter profiles, a numeric in-scene telemetry overlay, dedicated idle/glide/stall/takeoff/landing clips with cross-fades, skeletal/feather articulation, phase-resolved wing forces, and repeatable takeoff/glide/turn/stall/recovery/landing scenarios.
