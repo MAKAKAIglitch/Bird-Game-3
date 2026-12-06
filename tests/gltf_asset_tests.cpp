@@ -883,6 +883,27 @@ int test_semantic_flight_animation_crossfades()
         return fail("glide clip clock did not wrap at the animation duration");
     }
 
+    bg3::assets::GltfFlightAnimator ground_walk_animator(clips);
+    pose = ground_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 0.0);
+    pose = ground_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 0.0);
+    for (int step = 0; step < 9; ++step)
+    {
+        pose = ground_walk_animator.update(
+            mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+            0.10, 0.0, 0.0);
+    }
+    const auto walk_loop_target = bg3::assets::sample_gltf_animation(
+        mesh, clips.ground_walk, 0.10F, true);
+    if (!pose.success || !walk_loop_target.success ||
+        !same_pose(pose, walk_loop_target))
+    {
+        return fail("ground-walk clip did not loop at its animation duration");
+    }
+
     const auto flap_target = bg3::assets::sample_gltf_animation(
         mesh, clips.flap,
         static_cast<float>(mesh.animations[clips.flap].duration_seconds * 0.5F),
