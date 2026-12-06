@@ -1,5 +1,6 @@
 #define SDL_MAIN_HANDLED
 
+#include "platform/cpu_features.hpp"
 #include "renderer/vulkan_renderer.hpp"
 
 #include <SDL3/SDL.h>
@@ -9,11 +10,33 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.3.0";
+constexpr std::string_view kVersion = "0.4.0";
+
+void print_cpu_features()
+{
+    const bg3::CpuFeatures cpu = bg3::detect_cpu_features();
+
+    std::cout << "CPU SIMD support (including OS state):\n"
+              << "  SSE2:    " << (cpu.sse2 ? "yes" : "no") << '\n'
+              << "  AVX:     " << (cpu.avx ? "yes" : "no") << '\n'
+              << "  AVX2:    " << (cpu.avx2 ? "yes" : "no") << '\n'
+              << "  FMA3:    " << (cpu.fma3 ? "yes" : "no") << '\n'
+              << "  AVX-512F:" << (cpu.avx512f ? " yes" : " no") << '\n'
+              << "  NEON:    " << (cpu.neon ? "yes" : "no") << '\n';
+}
 
 int run_self_test()
 {
-    static_assert(VK_API_VERSION_1_0 != 0);
+    const bg3::CpuFeatures cpu = bg3::detect_cpu_features();
+
+    if ((cpu.avx2 && !cpu.avx) ||
+        (cpu.fma3 && !cpu.avx) ||
+        (cpu.avx512f && !cpu.avx))
+    {
+        std::cerr << "CPU feature dependency test failed.\n";
+        return 1;
+    }
+
     std::cout << "Bird Game 3 self-test passed.\n";
     return 0;
 }
@@ -94,6 +117,12 @@ int main(int argc, char** argv)
         if (argument == "--version")
         {
             std::cout << "Bird Game 3 " << kVersion << '\n';
+            return 0;
+        }
+
+        if (argument == "--cpu-info")
+        {
+            print_cpu_features();
             return 0;
         }
 
