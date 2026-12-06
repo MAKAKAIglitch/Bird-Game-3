@@ -138,7 +138,7 @@ CMake FetchContent downloads pinned releases from official upstream repositories
 
 - SDL 3.4.22 — window/input and Vulkan surface integration.
 - Jolt Physics 5.7.0 — rigid-body physics and collision detection.
-- cgltf 1.15 — glTF/GLB parsing for the asset inspector.
+- cgltf 1.15 — glTF/GLB parsing for the runtime mesh importer and asset inspector.
 
 Vulkan headers and loader come from the system Vulkan SDK / development packages.
 
