@@ -197,8 +197,10 @@ if(BG3_BUILD_GAME)
 endif()
 
 if(MSVC)
+    target_compile_options(bg3_camera PRIVATE /W4 /permissive-)
     target_compile_options(bg3_simulation PRIVATE /W4 /permissive-)
 else()
+    target_compile_options(bg3_camera PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(bg3_simulation PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
