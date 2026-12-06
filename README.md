@@ -41,10 +41,11 @@ The repository currently contains:
 - Live flight telemetry in the window title: airspeed, altitude, angle of attack, and stall state.
 - In-scene Lift, Drag, Thrust, and Weight debug vectors, backed by per-frame GPU buffers and toggled with V.
 - A pinned cgltf 1.15 model parser and a command-line glTF/GLB asset inspector.
+- A CPU runtime glTF scene-mesh importer that flattens triangle lists/strips/fans, applies node transforms, converts Y-up coordinates to the game Z-up world, and generates missing normals.
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, debug-wing, debug-force, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
 
-The current build is still an early prototype, not a complete game. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, skeletal/feather rig, or complete game character**. Wingbeat input drives the averaged thrust approximation and a procedural wireframe wing animation; it does not yet animate a detailed skeletal bird mesh or individual feathers. The validation-layer integration is implemented for Debug builds; the next renderer milestones are platform verification and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
+The current build is still an early prototype, not a complete game. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, skeletal/feather rig, or complete game character**. Wingbeat input drives the averaged thrust approximation and a procedural wireframe wing animation; it does not yet animate a detailed skeletal bird mesh or individual feathers. The validation-layer integration is implemented for Debug builds; the CPU-side triangle mesh importer is now implemented and tested; the next renderer milestones are GPU mesh/texture upload and platform verification. The first detailed bird model remains a community asset task.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
