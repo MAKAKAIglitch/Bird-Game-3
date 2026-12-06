@@ -54,7 +54,8 @@ int run_self_test()
 bool update_model_skinning(
     bg3::VulkanRenderer& renderer,
     const bg3::assets::GltfMeshData& model,
-    float animation_time_seconds)
+    double wingbeat_phase_rad,
+    double wingbeat_amount)
 {
     const bool has_skinned_primitive = std::any_of(
         model.primitives.begin(),
@@ -67,17 +68,58 @@ bool update_model_skinning(
     {
         return true;
     }
+    if (!std::isfinite(wingbeat_phase_rad) ||
+        !std::isfinite(wingbeat_amount))
+    {
+        std::cerr << "Flight animation input contains a non-finite value.\\n";
+        return false;
+    }
 
-    const bg3::assets::GltfAnimationPoseResult pose =
-        model.animations.empty()
-            ? bg3::assets::build_gltf_bind_pose(model)
-            : bg3::assets::sample_gltf_animation(
-                  model, 0, animation_time_seconds, true);
+    bg3::assets::GltfAnimationPoseResult pose =
+        bg3::assets::build_gltf_bind_pose(model);
     if (!pose.success)
     {
-        std::cerr << "Could not evaluate the bird skeleton pose: "
-                  << pose.error << '\n';
+        std::cerr << "Could not evaluate the bird bind pose: "
+                  << pose.error << '\\n';
         return false;
+    }
+
+    if (!model.animations.empty() &&
+        model.animations[0].duration_seconds > 0.0F &&
+        wingbeat_amount > 0.0)
+    {
+        // The first imported clip represents one complete wingbeat cycle.
+        // Its clock is phase-locked to the fixed-step flight simulation.
+        constexpr double kTwoPi = 6.28318530717958647692;
+        double normalized_phase = std::fmod(wingbeat_phase_rad, kTwoPi);
+        if (normalized_phase < 0.0)
+        {
+            normalized_phase += kTwoPi;
+        }
+        const float clip_time = static_cast<float>(
+            normalized_phase / kTwoPi *
+            static_cast<double>(model.animations[0].duration_seconds));
+
+        const bg3::assets::GltfAnimationPoseResult animated_pose =
+            bg3::assets::sample_gltf_animation(model, 0, clip_time, false);
+        if (!animated_pose.success)
+        {
+            std::cerr << "Could not sample the wingbeat animation: "
+                      << animated_pose.error << '\\n';
+            return false;
+        }
+
+        pose = bg3::assets::blend_gltf_animation_poses(
+            model,
+            pose,
+            animated_pose,
+            static_cast<float>(std::clamp(wingbeat_amount, 0.0, 1.0)));
+        if (!pose.success)
+        {
+            std::cerr << "Could not blend the wingbeat with the bind pose: "
+                      << pose.error << '\\n';
+            return false;
+        }
     }
 
     std::vector<std::vector<std::array<float, 16>>> palettes(
@@ -98,7 +140,7 @@ bool update_model_skinning(
         if (!palette.success)
         {
             std::cerr << "Could not build the bird skinning palette: "
-                      << palette.error << '\n';
+                      << palette.error << '\\n';
             return false;
         }
         palettes[primitive_index] = palette.matrices;
@@ -106,7 +148,7 @@ bool update_model_skinning(
 
     if (!renderer.set_skinning_palettes(palettes))
     {
-        std::cerr << "The Vulkan renderer rejected the current skinning palettes.\n";
+        std::cerr << "The Vulkan renderer rejected the current skinning palettes.\\n";
         return false;
     }
     return true;
@@ -192,7 +234,6 @@ int run_application(const std::filesystem::path* model_path)
             bool running = true;
             SDL_Event event{};
             auto previousFrame = std::chrono::steady_clock::now();
-            const auto animationStart = previousFrame;
             auto previousTelemetryUpdate = previousFrame;
             while (running)
             {
@@ -262,9 +303,11 @@ int run_application(const std::filesystem::path* model_path)
                 if (running && model_path != nullptr &&
                     !loaded_model.skins.empty())
                 {
-                    const float animationTime = std::chrono::duration<float>(
-                        currentFrame - animationStart).count();
-                    if (!update_model_skinning(renderer, loaded_model, animationTime))
+                    if (!update_model_skinning(
+                            renderer,
+                            loaded_model,
+                            flight.interpolated_wingbeat_phase_rad(),
+                            flight.controls().wingbeat))
                     {
                         exitCode = 1;
                         running = false;
