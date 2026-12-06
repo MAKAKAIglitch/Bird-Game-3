@@ -364,6 +364,68 @@ int test_animation_clip_import_and_sampling()
         return fail("LINEAR translation or CUBICSPLINE scale sampling is incorrect");
     }
 
+    const auto bind_pose = bg3::assets::build_gltf_bind_pose(imported.mesh);
+    if (!bind_pose.success ||
+        bind_pose.local_trs_enabled.size() != imported.mesh.rig_nodes.size())
+    {
+        std::cerr << "Animation bind-pose error: " << bind_pose.error << '\\n';
+        return fail("bind pose did not retain local TRS values for blending");
+    }
+
+    const auto zero_blend = bg3::assets::blend_gltf_animation_poses(
+        imported.mesh, bind_pose, middle, 0.0F);
+    const auto full_blend = bg3::assets::blend_gltf_animation_poses(
+        imported.mesh, bind_pose, middle, 1.0F);
+    const auto half_blend = bg3::assets::blend_gltf_animation_poses(
+        imported.mesh, bind_pose, middle, 0.5F);
+    if (!zero_blend.success || !full_blend.success || !half_blend.success)
+    {
+        std::cerr << "Pose blend errors: " << zero_blend.error << " / "
+                  << full_blend.error << " / " << half_blend.error << '\\n';
+        return fail("animation poses could not be cross-faded");
+    }
+
+    for (std::size_t node = 0; node < imported.mesh.rig_nodes.size(); ++node)
+    {
+        for (std::size_t component = 0; component < 16U; ++component)
+        {
+            if (!close(zero_blend.local_matrices[node][component],
+                       bind_pose.local_matrices[node][component]) ||
+                !close(full_blend.local_matrices[node][component],
+                       middle.local_matrices[node][component]))
+            {
+                return fail("blend endpoints must exactly match their source poses");
+            }
+        }
+    }
+
+    const float quarter_sine = std::sin(3.14159265358979323846F / 8.0F);
+    const float quarter_cosine = std::cos(3.14159265358979323846F / 8.0F);
+    const auto& blended_root = half_blend.local_matrices[0];
+    const auto& blended_joint = half_blend.local_matrices[1];
+    if (!close(blended_root[0], quarter_cosine) ||
+        !close(blended_root[1], quarter_sine) ||
+        !close(blended_root[4], -quarter_sine) ||
+        !close(blended_root[5], quarter_cosine) ||
+        !close(blended_joint[14], 0.5F) ||
+        !close(blended_joint[0], 1.75F) ||
+        !close(blended_joint[5], 1.25F) ||
+        !close(blended_joint[10], 1.25F) ||
+        !close(half_blend.world_matrices[1][14], 0.5F))
+    {
+        return fail("TRS blend should use linear translation/scale and quaternion slerp");
+    }
+
+    const auto invalid_blend = bg3::assets::blend_gltf_animation_poses(
+        imported.mesh,
+        bind_pose,
+        middle,
+        std::numeric_limits<float>::quiet_NaN());
+    if (invalid_blend.success || invalid_blend.error.empty())
+    {
+        return fail("non-finite blend alpha was not rejected");
+    }
+
     const auto endpoint = bg3::assets::sample_gltf_animation(
         imported.mesh, 0, 1.0F);
     if (!endpoint.success)
