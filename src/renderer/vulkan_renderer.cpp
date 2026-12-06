@@ -147,11 +147,11 @@ std::vector<DebugVertex> make_debug_vertices()
     {
         const float a0 = static_cast<float>(segment) * 0.785398163F;
         const float a1 = static_cast<float>(segment + 1) * 0.785398163F;
-        line(head_x + std::cos(a0) * head_radius,
-             std::sin(a0) * head_radius,
+        line(head_x,
+             std::cos(a0) * head_radius,
              body_z + 0.19F + std::sin(a0) * head_radius,
-             head_x + std::cos(a1) * head_radius,
-             std::sin(a1) * head_radius,
+             head_x,
+             std::cos(a1) * head_radius,
              body_z + 0.19F + std::sin(a1) * head_radius,
              bird_r, bird_g, bird_b);
     }
