@@ -346,26 +346,22 @@
     {
       "buffer": 0,
       "byteOffset": 125568,
-      "byteLength": 320,
-      "target": 34962
+      "byteLength": 320
     },
     {
       "buffer": 0,
       "byteOffset": 125888,
-      "byteLength": 12,
-      "target": 34962
+      "byteLength": 12
     },
     {
       "buffer": 0,
       "byteOffset": 125900,
-      "byteLength": 48,
-      "target": 34962
+      "byteLength": 48
     },
     {
       "buffer": 0,
       "byteOffset": 125948,
-      "byteLength": 48,
-      "target": 34962
+      "byteLength": 48
     }
   ],
   "accessors": [
@@ -539,7 +535,13 @@
       "bufferView": 21,
       "componentType": 5126,
       "count": 3,
-      "type": "SCALAR"
+      "type": "SCALAR",
+      "min": [
+        0
+      ],
+      "max": [
+        1
+      ]
     },
     {
       "bufferView": 22,
