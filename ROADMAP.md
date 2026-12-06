@@ -35,7 +35,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Add a reusable fixed-step clock with a bounded catch-up budget and backlog reporting.
 - [x] Connect the 120 Hz fixed-step clock to the application loop and keyboard flight controls.
 - [x] Expose basic airspeed, altitude, angle-of-attack, and stall telemetry in the window title.
-- [ ] Add an in-scene telemetry overlay and aerodynamic force vectors.
+- [x] Add toggleable in-scene Lift, Drag, Thrust, and Weight debug vectors.
+- [ ] Add a compact in-scene telemetry overlay with numeric force/airspeed readouts.
 - [ ] Capture baseline CPU timings on documented hardware.
 - [x] Connect flight state and interpolated transforms to the controllable wireframe bird placeholder (skeletal/feather articulation remains future work).
 - [x] Add deterministic procedural flapping to the two wireframe wings, with root-pivot transforms and tests.
