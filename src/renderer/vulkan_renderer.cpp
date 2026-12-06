@@ -347,6 +347,7 @@ bool VulkanRenderer::initialize()
         !create_surface() ||
         !select_physical_device() ||
         !create_logical_device() ||
+        !create_mesh_descriptor_set_layout() ||
         !create_swapchain() ||
         !create_image_views() ||
         !create_depth_resources() ||
@@ -586,6 +587,32 @@ bool VulkanRenderer::create_logical_device()
 
     vkGetDeviceQueue(device_, graphicsQueueFamily_, 0, &graphicsQueue_);
     presentQueue_ = graphicsQueue_;
+    return true;
+}
+
+
+bool VulkanRenderer::create_mesh_descriptor_set_layout()
+{
+    const std::array<VkDescriptorSetLayoutBinding, 2> bindings{{
+        {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+         VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+        {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+         VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}
+    }};
+
+    VkDescriptorSetLayoutCreateInfo createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    createInfo.bindingCount = static_cast<std::uint32_t>(bindings.size());
+    createInfo.pBindings = bindings.data();
+
+    const VkResult result = vkCreateDescriptorSetLayout(
+        device_, &createInfo, nullptr, &meshDescriptorSetLayout_);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating the Vulkan mesh descriptor layout failed with VkResult "
+                  << result << '\n';
+        return false;
+    }
     return true;
 }
 
@@ -1108,6 +1135,9 @@ bool VulkanRenderer::create_graphics_pipeline()
 
     VkPipelineLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    layoutInfo.setLayoutCount = meshDescriptorSetLayout_ != VK_NULL_HANDLE ? 1U : 0U;
+    layoutInfo.pSetLayouts = meshDescriptorSetLayout_ != VK_NULL_HANDLE
+        ? &meshDescriptorSetLayout_ : nullptr;
     layoutInfo.pushConstantRangeCount = 1;
     layoutInfo.pPushConstantRanges = &cameraRange;
 
@@ -2989,6 +3019,12 @@ void VulkanRenderer::cleanup() noexcept
         cleanup_static_mesh();
         cleanup_debug_geometry();
         cleanup_swapchain();
+        if (meshDescriptorSetLayout_ != VK_NULL_HANDLE)
+        {
+            vkDestroyDescriptorSetLayout(
+                device_, meshDescriptorSetLayout_, nullptr);
+            meshDescriptorSetLayout_ = VK_NULL_HANDLE;
+        }
         vkDestroyDevice(device_, nullptr);
         device_ = VK_NULL_HANDLE;
     }
