@@ -4,47 +4,61 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## M0 — Project foundation
 - [x] Create the public repository and document the project goals.
-- [ ] Establish and verify the source-code and asset licensing policy.
-- [ ] Choose the engine/rendering integration after a documented comparison.
-- [ ] Add a reproducible CMake build and basic automated tests.
-- [ ] Record third-party dependencies, versions, licenses, and upstream links.
+- [x] Establish the source-code and asset licensing policy.
+- [x] Select a custom C++20 + Vulkan runtime architecture.
+- [x] Add a CMake project and a lightweight self-test.
+- [x] Pin SDL3 and Jolt Physics dependencies and document their licenses.
+- [ ] Add a reproducible build check on Windows and Linux.
 
-## M1 — Flight sandbox
-- [ ] Load one test bird model with a documented rig.
-- [ ] Implement controllable flight in a simple test scene.
+## M1 — Vulkan renderer bootstrap
+- [x] Create an SDL3 Vulkan window.
+- [x] Create a Vulkan instance and presentation surface.
+- [x] Enumerate GPUs and select a graphics/presentation queue.
+- [ ] Create a logical Vulkan device and swapchain.
+- [ ] Render the first clear-color frame.
+- [ ] Add Vulkan validation-layer support for Debug builds.
+- [ ] Add a basic camera and debug geometry.
+
+**Acceptance:** the game opens a window, selects a suitable GPU, and renders a stable frame on Windows and Linux.
+
+## M2 — Flight sandbox
+- [ ] Add a fixed-step simulation clock.
+- [ ] Implement force-based flight for one test bird.
 - [ ] Model lift, drag, gravity, thrust, and stall behavior.
-- [ ] Add deterministic physics tests for core aerodynamic calculations.
-- [ ] Capture baseline CPU/GPU timings on a documented test machine.
+- [ ] Add pitch, roll, and yaw control.
+- [ ] Add debug visualization of aerodynamic forces.
+- [ ] Add deterministic tests for core aerodynamic calculations.
+- [ ] Capture baseline CPU/GPU timings on documented hardware.
 
 **Acceptance:** one bird can take off, glide, turn, stall, recover, and land in a repeatable test scene.
 
-## M2 — Bird character pipeline
+## M3 — Bird character pipeline
 - [ ] Define a shared bird asset specification.
 - [ ] Import a detailed pigeon model with materials and skeleton.
 - [ ] Add wing, tail, neck, and leg animation.
 - [ ] Add LODs and a performance budget for feathers.
 - [ ] Document asset provenance and license for every imported file.
 
-## M3 — Physical interactions and combat
-- [ ] Add collision handling between birds and the environment.
+## M4 — Physical interactions and combat
+- [ ] Integrate Jolt collision queries and rigid-body interactions.
 - [ ] Prototype contact-based aerial attacks and defensive maneuvers.
 - [ ] Add damage states that affect flight behavior.
 - [ ] Add recovery, forced landing, and ground movement.
 
-## M4 — AI and flocks
+## M5 — AI and flocks
 - [ ] Basic bird navigation and obstacle avoidance.
 - [ ] Flocking behavior with bounded CPU cost.
 - [ ] Species-specific behavior profiles.
 - [ ] Wildlife activity and simple ecosystem interactions.
 
-## M5 — Open world
+## M6 — Open world
 - [ ] World streaming and spatial partitioning.
 - [ ] First small outdoor biome.
 - [ ] Terrain, vegetation, water, weather, and wind.
 - [ ] LOD/HLOD and streaming performance tests.
 - [ ] Save/load of player and world state.
 
-## M6 — Multiplayer research
+## M7 — Multiplayer research
 - [ ] Define authoritative simulation boundaries.
 - [ ] Prototype synchronization of player flight.
 - [ ] Measure bandwidth and latency behavior.
@@ -52,4 +66,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-**M0 first, then M1.** The project will not start by building a huge map. A convincing and performant flight model is the core risk and must be proven in a small sandbox first.
+**Finish M1 before expanding the world.** A stable Vulkan frame and debug scene are the foundation for profiling the flight model and testing detailed bird assets.
