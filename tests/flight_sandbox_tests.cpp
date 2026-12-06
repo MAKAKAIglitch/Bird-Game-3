@@ -130,6 +130,45 @@ bool test_fixed_step_is_independent_of_render_frame_partition()
                    "pitch should match at different render rates");
 }
 
+bool test_wingbeat_phase_uses_fixed_simulation_time()
+{
+    bg3::simulation::FlightSandbox idle;
+    const auto idleResult = idle.advance(0.25);
+    if (!require(!idleResult.invalid_input && !idleResult.callback_failed,
+                 "idle simulation should advance") ||
+        !require(near(idle.wingbeat_phase_rad(), 0.0),
+                 "phase should not advance when wingbeat is inactive"))
+    {
+        return false;
+    }
+
+    bg3::simulation::FlightSandbox flapping;
+    bg3::simulation::FlightControl controls{};
+    controls.wingbeat = 1.0;
+    if (!require(flapping.set_controls(controls), "wingbeat control should be accepted"))
+    {
+        return false;
+    }
+
+    const auto flapResult = flapping.advance(0.25);
+    if (!require(!flapResult.invalid_input && !flapResult.callback_failed,
+                 "flapping simulation should advance"))
+    {
+        return false;
+    }
+
+    const double phase = flapping.wingbeat_phase_rad();
+    if (!require(near(std::cos(phase), -1.0, 1.0e-7),
+                 "six-Hz wingbeat should complete one and a half cycles in 0.25 seconds"))
+    {
+        return false;
+    }
+
+    flapping.reset();
+    return require(near(flapping.wingbeat_phase_rad(), 0.0),
+                   "reset should return wingbeat phase to zero");
+}
+
 bool test_interpolated_state_stays_between_fixed_steps()
 {
     bg3::simulation::FlightSandbox sandbox;
@@ -159,7 +198,8 @@ int main()
     if (!test_controls_are_clamped_and_non_finite_input_is_rejected() ||
         !test_fixed_step_advances_a_finite_flight_state() ||
         !test_fixed_step_is_independent_of_render_frame_partition() ||
-        !test_interpolated_state_stays_between_fixed_steps())
+        !test_interpolated_state_stays_between_fixed_steps() ||
+        !test_wingbeat_phase_uses_fixed_simulation_time())
     {
         return 1;
     }
