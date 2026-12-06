@@ -37,6 +37,7 @@ private:
     bool create_command_pool();
     bool create_command_buffers();
     bool create_sync_objects();
+    bool create_render_finished_semaphores();
     bool record_command_buffer(VkCommandBuffer commandBuffer, std::uint32_t imageIndex);
     bool recreate_swapchain();
 
@@ -64,7 +65,7 @@ private:
     VkCommandPool commandPool_ = VK_NULL_HANDLE;
     std::array<VkCommandBuffer, kFramesInFlight> commandBuffers_{};
     std::array<VkSemaphore, kFramesInFlight> imageAvailableSemaphores_{};
-    std::array<VkSemaphore, kFramesInFlight> renderFinishedSemaphores_{};
+    std::vector<VkSemaphore> renderFinishedSemaphores_;
     std::array<VkFence, kFramesInFlight> inFlightFences_{};
     std::vector<VkFence> imagesInFlight_;
     std::uint32_t currentFrame_ = 0;
