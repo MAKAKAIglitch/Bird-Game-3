@@ -77,13 +77,19 @@ cmake -S . -B build-avx2 -DBG3_JOLT_AVX2=ON
 
 The AVX2 option is OFF by default. It changes the Jolt build target and must only be enabled when building for machines that support those CPU instructions. It is not a runtime-dispatched universal binary. AVX-512 remains disabled.
 
+Print detected CPU SIMD capabilities without opening a window:
+
+```sh
+./build/birdgame --cpu-info
+```
+
 Run the lightweight self-test without opening a window:
 
 ```sh
 ./build/birdgame --self-test
 ```
 
-On Windows, use the corresponding executable path under the selected build configuration.
+On Windows, use the corresponding executable path under the selected build configuration for both commands.
 
 ## Dependencies
 
