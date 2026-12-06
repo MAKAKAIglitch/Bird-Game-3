@@ -146,7 +146,9 @@ bool validate_local_resource_uri(
         return false;
     }
 
-    if (decoded_uri.empty() || decoded_uri.find('\\') != std::string::npos)
+    if (decoded_uri.empty() ||
+        decoded_uri.find('\\0') != std::string::npos ||
+        decoded_uri.find('\\') != std::string::npos)
     {
         error = std::string(resource_kind) + " has an invalid local path";
         return false;
