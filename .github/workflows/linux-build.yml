@@ -1,18 +1,22 @@
-name: Linux build
+name: Build and test
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: bg3-linux-build-${{ github.ref }}
+  group: bg3-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Ubuntu Vulkan ${{ matrix.build_type }}
+  linux:
+    name: Linux full build (${{ matrix.build_type }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -47,3 +51,26 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  windows-simulation:
+    name: Windows MSVC simulation and renderer tests
+    runs-on: windows-2022
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build -A x64
+          -DBG3_BUILD_GAME=OFF
+          -DBG3_BUILD_TOOLS=OFF
+          -DBG3_BUILD_JOLT=OFF
+          -DBG3_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
