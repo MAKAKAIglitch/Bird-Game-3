@@ -92,6 +92,8 @@ Dependencies are fetched at configure time from their official upstream reposito
 
 Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Model contribution requirements: [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
 
+On Windows, after installing Visual Studio 2022 with the C++ workload, CMake, Git, and the Vulkan SDK, run `run.bat` from the repository root. It builds the game in Release mode and starts it; extra command-line arguments are passed to the game.
+
 ## Open-source policy
 
 - The game is free to download, build, modify, and redistribute under the applicable licenses.
