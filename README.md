@@ -31,9 +31,11 @@ The repository currently contains:
 - Runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
 - A dependency-free aerodynamic simulation module with lift, drag, gravity, average wingbeat thrust, a simple stall model, and pitch/roll/yaw control torques.
 - A bounded fixed-step clock with a 120 Hz default, catch-up limits, dropped-time reporting, and render interpolation alpha.
-- Separate aerodynamic and fixed-step clock test executables that can be built without SDL3, Vulkan, or Jolt.
+- A pinned cgltf 1.15 model parser and a command-line glTF/GLB asset inspector.
+- Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
+- Separate aerodynamic, fixed-step clock, and glTF asset test executables.
 
-There is **not yet a 3D model, playable bird, or game build**. The aerodynamic module is not yet connected to a player controller or rendered scene. The next renderer milestone is debug geometry and a controllable camera.
+There is **not yet a 3D model, playable bird, or complete game build**. The aerodynamic module and asset inspector are not yet connected to a rendered character. The next renderer milestone is debug geometry and a controllable camera; the first detailed bird model remains a community asset task.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
@@ -46,7 +48,8 @@ See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVEL
 | Window/input | SDL3 3.4.22 |
 | Rendering API | Vulkan SDK / system Vulkan loader |
 | Rigid-body physics | Jolt Physics 5.7.0 (integration pending) |
-| Flight simulation | Custom scalar C++20 aerodynamic model |
+| Flight simulation | Custom scalar C++20 aerodynamic model + fixed-step accumulator |
+| Model inspection | cgltf 1.15 (MIT) |
 | CPU baseline | Portable scalar implementation |
 | Optional CPU path | Planned runtime-dispatched AVX2/FMA3 kernels; not implemented yet |
 
@@ -67,7 +70,7 @@ Dependencies are fetched at configure time from their official upstream reposito
 - Vulkan SDK or development packages, including headers and loader, for the game executable.
 - Git (CMake FetchContent downloads SDL3 and Jolt from their official repositories when the game target is enabled).
 
-Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Model contribution requirements: [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
 
 ## Open-source policy
 
