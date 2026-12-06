@@ -228,6 +228,8 @@ int run_application(const std::filesystem::path* model_path)
         }
         else
         {
+            const bg3::assets::GltfFlightAnimationClips animation_clips =
+                bg3::assets::discover_gltf_flight_animation_clips(loaded_model);
             if (model_path == nullptr)
             {
                 std::cout << "Rendering the Bird Game 3 flight sandbox with the "
@@ -257,8 +259,6 @@ int run_application(const std::filesystem::path* model_path)
 
             bg3::simulation::FlightSandbox flight;
             bg3::simulation::FlightAnimationStateController animation_state_controller;
-            const bg3::assets::GltfFlightAnimationClips animation_clips =
-                bg3::assets::discover_gltf_flight_animation_clips(loaded_model);
             bg3::assets::GltfFlightAnimator model_animator(animation_clips);
             const bool has_skinned_model = std::any_of(
                 loaded_model.primitives.begin(),
