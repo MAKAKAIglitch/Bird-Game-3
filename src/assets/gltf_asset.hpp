@@ -74,8 +74,8 @@ struct GltfMeshVertex
     std::array<float, 2> material_options{0.0F, 0.5F};
     // Four glTF JOINTS_0 indices address the primitive's GltfMeshSkin.
     std::array<std::uint16_t, 4> joints{};
-    // Four normalized JOINTS_0 weights. Static vertices use weight 1 on slot 0.
-    std::array<float, 4> weights{1.0F, 0.0F, 0.0F, 0.0F};
+    // Four normalized JOINTS_0 weights. Zero weights keep static vertices unskinned.
+    std::array<float, 4> weights{};
 };
 
 struct GltfRigNode
@@ -182,6 +182,14 @@ struct GltfAnimationPoseResult
     std::vector<std::array<float, 16>> world_matrices;
 };
 
+struct GltfSkinningPaletteResult
+{
+    bool success = false;
+    std::string error;
+    // Column-major matrices matching the primitive skin's JOINTS_0 ordering.
+    std::vector<std::array<float, 16>> matrices;
+};
+
 struct GltfMeshData
 {
     std::vector<GltfMeshVertex> vertices;
@@ -221,4 +229,15 @@ GltfAnimationPoseResult sample_gltf_animation(
     std::size_t animation_index,
     float time_seconds,
     bool loop = false);
+
+// Builds the unanimated hierarchy pose from imported node-local transforms.
+GltfAnimationPoseResult build_gltf_bind_pose(const GltfMeshData& mesh);
+
+// Builds a mesh-space skin palette for one primitive. Imported positions have
+// their mesh-node transform baked in, so each joint matrix includes the
+// inverse mesh-node world transform before it is sent to the vertex shader.
+GltfSkinningPaletteResult build_gltf_skinning_palette(
+    const GltfMeshData& mesh,
+    std::size_t primitive_index,
+    const GltfAnimationPoseResult& pose);
 } // namespace bg3::assets
