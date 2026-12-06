@@ -36,7 +36,7 @@ Pitch, roll, and yaw inputs apply configurable control torques against simple an
 
 ## Current limitations
 
-- Wingbeat is currently an average thrust control, not a time-resolved wing-stroke force simulation. A deterministic phase drives a separate 6 Hz wireframe wing animation, but that animation does not yet deform the aerodynamic model.
+- Wingbeat is currently an average thrust control, not a time-resolved wing-stroke force simulation. A deterministic 6 Hz phase drives a separate wireframe wing animation and is interpolated for rendering, but that animation does not yet deform the aerodynamic model.
 - There is no dynamic stall, unsteady airflow, vortex wake, feather deformation, or articulated wing simulation yet.
 - Starter parameters are tuning defaults, not measured species data. Each species needs a calibrated profile.
 - The scalar implementation is the correctness reference. SIMD kernels have not been added yet; CPU feature detection already exists in `src/platform`.
@@ -45,6 +45,6 @@ Pitch, roll, and yaw inputs apply configurable control torques against simple an
 
 ## Validation
 
-The aerodynamic test executable checks gravity, positive lift, drag direction, wind-relative airspeed, wingbeat thrust, fixed-step integration, control torque, stall detection, and rejection of invalid input. The flight-sandbox tests cover input clamping, non-finite input rejection, simulation advancement, render-rate independence, and interpolation. CTest exposes these as `birdgame_aerodynamics_tests` and `birdgame_flight_sandbox_tests`.
+The aerodynamic test executable checks gravity, positive lift, drag direction, wind-relative airspeed, wingbeat thrust, fixed-step integration, control torque, stall detection, and rejection of invalid input. The flight-sandbox tests cover input clamping, non-finite input rejection, simulation advancement, render-rate independence, state interpolation, and wingbeat-phase interpolation. CTest exposes these as `birdgame_aerodynamics_tests` and `birdgame_flight_sandbox_tests`.
 
 The next steps are calibrated species-specific parameter profiles, in-scene force vectors and telemetry, articulated wingbeat animation, and repeatable takeoff/glide/turn/stall/recovery/landing scenarios.
