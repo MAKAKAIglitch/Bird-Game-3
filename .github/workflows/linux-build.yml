@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install build and graphics dependencies
         run: |
@@ -52,6 +52,41 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+      - name: Package Linux Release
+        if: matrix.build_type == 'Release'
+        run: |
+          mkdir -p package/shaders package/assets
+          cp build/birdgame package/birdgame
+          cp build/shaders/*.spv package/shaders/
+          cp assets/prototype_pigeon.gltf assets/PROTOTYPE_PIGEON_LICENSE.md package/assets/
+          cp LICENSE THIRD_PARTY_NOTICES.md package/
+          cat > package/README.txt <<'EOF'
+          Bird Game 3 - Linux x86_64 build
+
+          Run from this directory:
+            ./birdgame
+            ./birdgame --model assets/prototype_pigeon.gltf
+
+          Requirements:
+          - 64-bit Linux with a Vulkan-capable GPU and current graphics driver.
+          - Vulkan loader and normal desktop display-system runtime libraries.
+          - This package contains the compiled SPIR-V shaders and the CC0 prototype pigeon.
+          - The Vulkan SDK is not required at runtime.
+
+          This is an early prototype, not a finished game.
+          See THIRD_PARTY_NOTICES.md and assets/PROTOTYPE_PIGEON_LICENSE.md.
+          EOF
+          tar -czf BirdGame3-linux-x86_64.tar.gz -C package .
+
+      - name: Upload Linux Release artifact
+        if: matrix.build_type == 'Release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bird-game-3-linux-x86_64
+          path: BirdGame3-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   windows-simulation:
     name: Windows MSVC simulation and renderer tests
     runs-on: windows-2022
@@ -59,7 +94,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configure
         run: >-
