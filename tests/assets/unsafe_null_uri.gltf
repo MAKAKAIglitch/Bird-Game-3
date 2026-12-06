@@ -1,0 +1,6 @@
+{
+  "asset": { "version": "2.0" },
+  "buffers": [
+    { "byteLength": 1, "uri": "invalid%00.bin" }
+  ]
+}
