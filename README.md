@@ -70,7 +70,7 @@ Dependencies are fetched at configure time from their official upstream reposito
 
 - CMake 3.24 or newer.
 - C++20 compiler: MSVC 2022+, GCC 12+, or Clang 16+.
-- Vulkan SDK or development packages, including headers, loader, and either glslangValidator, for the game executable.
+- Vulkan SDK or development packages, including headers, loader, and the glslangValidator tool for the game executable.
 - Git (CMake FetchContent downloads SDL3 and Jolt for the game target, and cgltf for the asset tools).
 
 Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Model contribution requirements: [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
