@@ -15,17 +15,39 @@ A dependency-free aerodynamic module implements an initial force model and has i
   - Linux: GCC 12+ or Clang 16+.
 - Vulkan SDK or system Vulkan development packages, including headers and loader, for the game executable.
 
-## Build and test only the aerodynamic module
+## Build and test only the simulation module
 
-This configuration does not fetch SDL3 or Jolt and does not require the Vulkan SDK. It is useful for contributors working on simulation math and tests.
+This configuration does not fetch SDL3, Jolt, or cgltf and does not require the Vulkan SDK. It is useful for contributors working on simulation math and tests.
 
     cmake -S . -B build-simulation -G Ninja \
       -DBG3_BUILD_GAME=OFF \
       -DBG3_BUILD_JOLT=OFF \
+      -DBG3_BUILD_TOOLS=OFF \
       -DBG3_BUILD_TESTS=ON \
       -DCMAKE_BUILD_TYPE=Release
     cmake --build build-simulation --parallel 4
     ctest --test-dir build-simulation --output-on-failure
+
+
+## Build the glTF asset inspector
+
+The asset inspector is independent of SDL3, Vulkan, and Jolt. It fetches the pinned cgltf 1.15 single-header parser from its official GitHub repository.
+
+Configure and build:
+
+    cmake -S . -B build-assets -G Ninja \
+      -DBG3_BUILD_GAME=OFF \
+      -DBG3_BUILD_JOLT=OFF \
+      -DBG3_BUILD_TOOLS=ON \
+      -DBG3_BUILD_TESTS=ON
+    cmake --build build-assets --target bg3_asset_inspector --parallel 4
+    ctest --test-dir build-assets --output-on-failure
+
+Inspect a model:
+
+    ./build-assets/bg3_asset_inspector path/to/bird.glb
+
+The inspector validates glTF structure and local buffer references, inventories model features, and reports likely rigging/texture gaps. It does not render the model or decode image pixels. See [ASSET_PIPELINE.md](ASSET_PIPELINE.md) for the model contribution specification.
 
 ## Linux (Fedora)
 
