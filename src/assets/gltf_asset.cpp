@@ -2883,4 +2883,319 @@ GltfAnimationPoseResult sample_gltf_animation(
     return result;
 }
 
+GltfAnimationPoseResult build_gltf_bind_pose(const GltfMeshData& mesh)
+{
+    GltfAnimationPoseResult result{};
+    const auto fail = [&result](std::string message)
+    {
+        result.local_matrices.clear();
+        result.world_matrices.clear();
+        result.error = std::move(message);
+        return result;
+    };
+
+    const std::size_t node_count = mesh.rig_nodes.size();
+    if (node_count >= kNoGltfNode)
+    {
+        return fail("Rig node count exceeds the supported pose index range.");
+    }
+
+    result.local_matrices.reserve(node_count);
+    for (const GltfRigNode& node : mesh.rig_nodes)
+    {
+        for (const float value : node.local_matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("Bind pose contains a non-finite local transform.");
+            }
+        }
+        result.local_matrices.push_back(node.local_matrix);
+    }
+
+    const auto multiply_matrix = [](
+        const std::array<float, 16>& left,
+        const std::array<float, 16>& right) noexcept
+    {
+        std::array<float, 16> output{};
+        for (std::size_t column = 0; column < 4U; ++column)
+        {
+            for (std::size_t row = 0; row < 4U; ++row)
+            {
+                float value = 0.0F;
+                for (std::size_t inner = 0; inner < 4U; ++inner)
+                {
+                    value += left[inner * 4U + row] *
+                             right[column * 4U + inner];
+                }
+                output[column * 4U + row] = value;
+            }
+        }
+        return output;
+    };
+
+    result.world_matrices.resize(node_count);
+    std::vector<std::vector<std::uint32_t>> children(node_count);
+    std::vector<std::uint32_t> traversal;
+    traversal.reserve(node_count);
+    std::vector<std::uint8_t> visited(node_count, 0U);
+
+    for (std::size_t index = 0; index < node_count; ++index)
+    {
+        const std::uint32_t parent = mesh.rig_nodes[index].parent_index;
+        if (parent == kNoGltfNode)
+        {
+            traversal.push_back(static_cast<std::uint32_t>(index));
+            visited[index] = 1U;
+        }
+        else
+        {
+            if (parent >= node_count || parent == index)
+            {
+                return fail("Rig hierarchy contains an invalid parent-node index.");
+            }
+            children[parent].push_back(static_cast<std::uint32_t>(index));
+        }
+    }
+
+    if (node_count != 0U && traversal.empty())
+    {
+        return fail("Rig hierarchy contains no root node.");
+    }
+
+    for (std::size_t cursor = 0; cursor < traversal.size(); ++cursor)
+    {
+        const std::uint32_t node_index = traversal[cursor];
+        const std::uint32_t parent =
+            mesh.rig_nodes[node_index].parent_index;
+        result.world_matrices[node_index] =
+            parent == kNoGltfNode
+                ? result.local_matrices[node_index]
+                : multiply_matrix(
+                    result.world_matrices[parent],
+                    result.local_matrices[node_index]);
+
+        for (const std::uint32_t child : children[node_index])
+        {
+            if (visited[child] != 0U)
+            {
+                return fail("Rig hierarchy contains a repeated or cyclic node.");
+            }
+            visited[child] = 1U;
+            traversal.push_back(child);
+        }
+    }
+
+    if (traversal.size() != node_count)
+    {
+        return fail("Rig hierarchy contains an unreachable node or a cycle.");
+    }
+
+    for (const auto& matrix : result.world_matrices)
+    {
+        for (float value : matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("Bind pose contains a non-finite world transform.");
+            }
+        }
+    }
+
+    result.success = true;
+    return result;
+}
+
+GltfSkinningPaletteResult build_gltf_skinning_palette(
+    const GltfMeshData& mesh,
+    std::size_t primitive_index,
+    const GltfAnimationPoseResult& pose)
+{
+    GltfSkinningPaletteResult result{};
+    const auto fail = [&result](std::string message)
+    {
+        result.matrices.clear();
+        result.error = std::move(message);
+        return result;
+    };
+
+    if (!pose.success ||
+        pose.world_matrices.size() != mesh.rig_nodes.size())
+    {
+        return fail("A valid pose with one world matrix per rig node is required.");
+    }
+    if (primitive_index >= mesh.primitives.size())
+    {
+        return fail("Primitive index is outside the imported mesh.");
+    }
+
+    const GltfMeshPrimitive& primitive = mesh.primitives[primitive_index];
+    if (primitive.skin_index == kNoGltfSkin ||
+        primitive.skin_index >= mesh.skins.size())
+    {
+        return fail("The selected primitive does not reference an imported skin.");
+    }
+    if (primitive.mesh_node_index >= mesh.rig_nodes.size())
+    {
+        return fail("The skinned primitive has no valid mesh-node transform.");
+    }
+
+    const GltfMeshSkin& skin = mesh.skins[primitive.skin_index];
+    if (skin.joint_node_indices.empty() ||
+        skin.joint_node_indices.size() > 256U ||
+        skin.inverse_bind_matrices.size() != skin.joint_node_indices.size())
+    {
+        return fail("The selected skin has an invalid joint or inverse-bind-matrix count.");
+    }
+
+    const auto multiply_matrix = [](
+        const std::array<float, 16>& left,
+        const std::array<float, 16>& right) noexcept
+    {
+        std::array<float, 16> output{};
+        for (std::size_t column = 0; column < 4U; ++column)
+        {
+            for (std::size_t row = 0; row < 4U; ++row)
+            {
+                float value = 0.0F;
+                for (std::size_t inner = 0; inner < 4U; ++inner)
+                {
+                    value += left[inner * 4U + row] *
+                             right[column * 4U + inner];
+                }
+                output[column * 4U + row] = value;
+            }
+        }
+        return output;
+    };
+
+    const auto inverse_matrix = [](
+        const std::array<float, 16>& input,
+        std::array<float, 16>& output) noexcept
+    {
+        double augmented[4][8]{};
+        for (std::size_t row = 0; row < 4U; ++row)
+        {
+            for (std::size_t column = 0; column < 4U; ++column)
+            {
+                augmented[row][column] =
+                    static_cast<double>(input[column * 4U + row]);
+            }
+            augmented[row][row + 4U] = 1.0;
+        }
+
+        for (std::size_t pivot_column = 0;
+             pivot_column < 4U; ++pivot_column)
+        {
+            std::size_t pivot_row = pivot_column;
+            double pivot_magnitude =
+                std::abs(augmented[pivot_row][pivot_column]);
+            for (std::size_t row = pivot_column + 1U; row < 4U; ++row)
+            {
+                const double magnitude =
+                    std::abs(augmented[row][pivot_column]);
+                if (magnitude > pivot_magnitude)
+                {
+                    pivot_magnitude = magnitude;
+                    pivot_row = row;
+                }
+            }
+
+            if (!std::isfinite(pivot_magnitude) || pivot_magnitude <= 1.0e-12)
+            {
+                return false;
+            }
+
+            if (pivot_row != pivot_column)
+            {
+                for (std::size_t column = 0; column < 8U; ++column)
+                {
+                    std::swap(
+                        augmented[pivot_row][column],
+                        augmented[pivot_column][column]);
+                }
+            }
+
+            const double pivot = augmented[pivot_column][pivot_column];
+            for (std::size_t column = 0; column < 8U; ++column)
+            {
+                augmented[pivot_column][column] /= pivot;
+            }
+
+            for (std::size_t row = 0; row < 4U; ++row)
+            {
+                if (row == pivot_column)
+                {
+                    continue;
+                }
+                const double factor = augmented[row][pivot_column];
+                for (std::size_t column = 0; column < 8U; ++column)
+                {
+                    augmented[row][column] -=
+                        factor * augmented[pivot_column][column];
+                }
+            }
+        }
+
+        for (std::size_t row = 0; row < 4U; ++row)
+        {
+            for (std::size_t column = 0; column < 4U; ++column)
+            {
+                const double value = augmented[row][column + 4U];
+                if (!std::isfinite(value) ||
+                    std::abs(value) > std::numeric_limits<float>::max())
+                {
+                    return false;
+                }
+                output[column * 4U + row] = static_cast<float>(value);
+            }
+        }
+        return true;
+    };
+
+    const std::array<float, 16>& mesh_world =
+        pose.world_matrices[primitive.mesh_node_index];
+    std::array<float, 16> inverse_mesh_world{};
+    if (!inverse_matrix(mesh_world, inverse_mesh_world))
+    {
+        return fail("The skinned mesh-node world transform is singular.");
+    }
+
+    result.matrices.reserve(skin.joint_node_indices.size());
+    for (std::size_t joint_index = 0;
+         joint_index < skin.joint_node_indices.size(); ++joint_index)
+    {
+        const std::uint32_t joint_node = skin.joint_node_indices[joint_index];
+        if (joint_node >= pose.world_matrices.size())
+        {
+            return fail("A skin joint references a node outside the current pose.");
+        }
+
+        const auto& inverse_bind = skin.inverse_bind_matrices[joint_index];
+        for (float value : inverse_bind)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("A skin inverse bind matrix contains a non-finite value.");
+            }
+        }
+
+        const auto joint_bind = multiply_matrix(
+            pose.world_matrices[joint_node], inverse_bind);
+        const auto palette_matrix = multiply_matrix(
+            joint_bind, inverse_mesh_world);
+        for (float value : palette_matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("A skin palette matrix contains a non-finite value.");
+            }
+        }
+        result.matrices.push_back(palette_matrix);
+    }
+
+    result.success = true;
+    return result;
+}
+
 } // namespace bg3::assets
