@@ -22,6 +22,7 @@ public:
     [[nodiscard]] const AeroTelemetry& telemetry() const noexcept;
     [[nodiscard]] double wingbeat_phase_rad() const noexcept;
     [[nodiscard]] double interpolated_wingbeat_phase_rad() const noexcept;
+    [[nodiscard]] double interpolated_wingbeat_amount() const noexcept;
 
 private:
     static bool step_callback(void* user_data, double fixed_delta_time_s) noexcept;
@@ -35,5 +36,7 @@ private:
     FlightControl controls_{};
     AeroTelemetry telemetry_{};
     double wingbeat_phase_rad_ = 0.0;
+    double previous_wingbeat_amount_ = 0.0;
+    double wingbeat_amount_ = 0.0;
 };
 } // namespace bg3::simulation
