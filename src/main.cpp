@@ -18,6 +18,7 @@
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -52,6 +53,17 @@ int run_self_test()
 
     std::cout << "Bird Game 3 self-test passed.\n";
     return 0;
+}
+
+std::string describe_animation_clip(
+    const bg3::assets::GltfMeshData& model,
+    std::size_t clip_index)
+{
+    if (clip_index >= model.animations.size())
+    {
+        return "bind pose";
+    }
+    return model.animations[clip_index].name;
 }
 
 bg3::assets::GltfFlightAnimationRole to_gltf_animation_role(
@@ -218,10 +230,12 @@ int run_application(const std::filesystem::path* model_path)
                 std::cout << "Rendering the imported glTF mesh with Vulkan skinning. "
                              "Semantic clips are selected by name and cross-faded when present.\n";
                 std::cout << "Animation clips: "
-                          << "idle=" << (animation_clips.idle == bg3::assets::kNoGltfAnimation ? "bind pose" : loaded_model.animations[animation_clips.idle].name)
-                          << ", flap=" << (animation_clips.flap == bg3::assets::kNoGltfAnimation ? "missing" : loaded_model.animations[animation_clips.flap].name)
-                          << ", glide=" << (animation_clips.glide == bg3::assets::kNoGltfAnimation ? "bind pose" : loaded_model.animations[animation_clips.glide].name)
-                          << ", stall=" << (animation_clips.stall == bg3::assets::kNoGltfAnimation ? "bind pose" : loaded_model.animations[animation_clips.stall].name)
+                          << "idle=" << describe_animation_clip(loaded_model, animation_clips.idle)
+                          << ", flap=" << describe_animation_clip(loaded_model, animation_clips.flap)
+                          << ", glide=" << describe_animation_clip(loaded_model, animation_clips.glide)
+                          << ", stall=" << describe_animation_clip(loaded_model, animation_clips.stall)
+                          << ", takeoff=" << describe_animation_clip(loaded_model, animation_clips.takeoff)
+                          << ", landing=" << describe_animation_clip(loaded_model, animation_clips.landing)
                           << '\n';
             }
             std::cout << "Model loading: birdgame --model path/to/bird.glb\n"
