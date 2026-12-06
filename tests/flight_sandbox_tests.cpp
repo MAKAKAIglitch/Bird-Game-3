@@ -48,6 +48,7 @@ bool test_controls_are_clamped_and_non_finite_input_is_rejected()
     bg3::simulation::FlightControl ground_controls{};
     ground_controls.ground_throttle = 2.0;
     ground_controls.ground_steer = -2.0;
+    ground_controls.ground_pitch = 2.0;
     if (!require(sandbox.set_controls(ground_controls),
                  "ground movement controls should be accepted"))
     {
@@ -56,7 +57,9 @@ bool test_controls_are_clamped_and_non_finite_input_is_rejected()
     if (!require(near(sandbox.controls().ground_throttle, 1.0),
                  "ground throttle should clamp to 1") ||
         !require(near(sandbox.controls().ground_steer, -1.0),
-                 "ground steering should clamp to -1"))
+                 "ground steering should clamp to -1") ||
+        !require(near(sandbox.controls().ground_pitch, 1.0),
+                 "ground pitch should clamp to 1"))
     {
         return false;
     }
@@ -72,8 +75,15 @@ bool test_controls_are_clamped_and_non_finite_input_is_rejected()
         return false;
     }
     ground_controls.ground_throttle = std::numeric_limits<double>::quiet_NaN();
+    if (!require(!sandbox.set_controls(ground_controls),
+                 "NaN ground throttle should be rejected"))
+    {
+        return false;
+    }
+    ground_controls.ground_throttle = 0.0;
+    ground_controls.ground_pitch = std::numeric_limits<double>::quiet_NaN();
     return require(!sandbox.set_controls(ground_controls),
-                   "NaN ground throttle should be rejected");
+                   "NaN ground pitch should be rejected");
 }
 
 bool test_fixed_step_advances_a_finite_flight_state()
