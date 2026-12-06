@@ -1499,6 +1499,280 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
         }
     }
 
+    constexpr std::size_t kMaximumAnimations = 256U;
+    constexpr std::size_t kMaximumAnimationChannels = 8192U;
+    constexpr std::uint64_t kMaximumAnimationKeyframes = 1'000'000ULL;
+    constexpr std::uint64_t kMaximumAnimationFloats = 16ULL * 1024ULL * 1024ULL;
+    if (data->animations_count > kMaximumAnimations)
+    {
+        return fail("The model exceeds the 256 animation clip import limit.");
+    }
+
+    std::uint64_t total_animation_keyframes = 0;
+    std::uint64_t total_animation_floats = 0;
+    std::size_t total_animation_channels = 0;
+    result.mesh.animations.reserve(data->animations_count);
+
+    for (cgltf_size animation_index = 0;
+         animation_index < data->animations_count; ++animation_index)
+    {
+        const cgltf_animation& source_animation = data->animations[animation_index];
+        if (source_animation.channels_count == 0 ||
+            source_animation.channels_count > kMaximumAnimationChannels -
+                total_animation_channels)
+        {
+            return fail("An animation is empty or the model exceeds the 8192 animation-channel limit.");
+        }
+        total_animation_channels += source_animation.channels_count;
+
+        GltfAnimationClip clip{};
+        if (source_animation.name != nullptr)
+        {
+            clip.name = source_animation.name;
+        }
+        clip.channels.reserve(source_animation.channels_count);
+
+        for (cgltf_size channel_index = 0;
+             channel_index < source_animation.channels_count; ++channel_index)
+        {
+            const cgltf_animation_channel& source_channel =
+                source_animation.channels[channel_index];
+            if (source_channel.sampler == nullptr ||
+                source_channel.target_node == nullptr)
+            {
+                return fail("An animation channel has no sampler or target node.");
+            }
+
+            const cgltf_size sampler_index = cgltf_animation_sampler_index(
+                &source_animation, source_channel.sampler);
+            if (sampler_index >= source_animation.samplers_count)
+            {
+                return fail("An animation channel references a sampler outside its animation.");
+            }
+
+            const cgltf_size node_index = cgltf_node_index(
+                data.get(), source_channel.target_node);
+            if (node_index >= data->nodes_count || node_index >= kNoGltfNode)
+            {
+                return fail("An animation channel targets a node outside the document.");
+            }
+            if (source_channel.target_node->has_matrix)
+            {
+                return fail("Animated nodes must use TRS properties; matrix-authored targets are not supported.");
+            }
+
+            GltfAnimationPath path = GltfAnimationPath::translation;
+            std::uint32_t components = 3U;
+            switch (source_channel.target_path)
+            {
+            case cgltf_animation_path_type_translation:
+                path = GltfAnimationPath::translation;
+                break;
+            case cgltf_animation_path_type_rotation:
+                path = GltfAnimationPath::rotation;
+                components = 4U;
+                break;
+            case cgltf_animation_path_type_scale:
+                path = GltfAnimationPath::scale;
+                break;
+            case cgltf_animation_path_type_weights:
+                return fail("Morph-weight animation channels are not supported by the runtime importer.");
+            default:
+                return fail("An animation channel uses an invalid or unsupported target path.");
+            }
+
+            for (const GltfAnimationChannel& existing : clip.channels)
+            {
+                if (existing.node_index == static_cast<std::uint32_t>(node_index) &&
+                    existing.path == path)
+                {
+                    return fail("An animation contains duplicate channels for the same node and TRS path.");
+                }
+            }
+
+            const cgltf_animation_sampler& source_sampler =
+                *source_channel.sampler;
+            if (source_sampler.input == nullptr || source_sampler.output == nullptr)
+            {
+                return fail("An animation sampler is missing its input or output accessor.");
+            }
+            const cgltf_accessor& input_accessor = *source_sampler.input;
+            const cgltf_accessor& output_accessor = *source_sampler.output;
+            if (input_accessor.type != cgltf_type_scalar ||
+                input_accessor.component_type != cgltf_component_type_r_32f ||
+                input_accessor.count == 0)
+            {
+                return fail("Animation input accessors must be non-empty float SCALAR timelines.");
+            }
+            if (output_accessor.component_type != cgltf_component_type_r_32f ||
+                output_accessor.type != (components == 4U
+                    ? cgltf_type_vec4 : cgltf_type_vec3))
+            {
+                return fail("Animation output accessors must use float VEC3 or VEC4 values matching their target path.");
+            }
+
+            GltfAnimationInterpolation interpolation =
+                GltfAnimationInterpolation::linear;
+            std::uint64_t records_per_key = 1U;
+            switch (source_sampler.interpolation)
+            {
+            case cgltf_interpolation_type_linear:
+                interpolation = GltfAnimationInterpolation::linear;
+                break;
+            case cgltf_interpolation_type_step:
+                interpolation = GltfAnimationInterpolation::step;
+                break;
+            case cgltf_interpolation_type_cubic_spline:
+                interpolation = GltfAnimationInterpolation::cubic_spline;
+                records_per_key = 3U;
+                break;
+            default:
+                return fail("An animation sampler uses an unsupported interpolation mode.");
+            }
+
+            const std::uint64_t key_count =
+                static_cast<std::uint64_t>(input_accessor.count);
+            if (key_count > kMaximumAnimationKeyframes - total_animation_keyframes)
+            {
+                return fail("The model exceeds the one-million imported animation keyframe limit.");
+            }
+            total_animation_keyframes += key_count;
+
+            const std::uint64_t expected_output_count = key_count * records_per_key;
+            if (expected_output_count !=
+                static_cast<std::uint64_t>(output_accessor.count))
+            {
+                return fail("An animation output accessor has an unexpected number of key values.");
+            }
+            const std::uint64_t output_float_count =
+                expected_output_count * static_cast<std::uint64_t>(components);
+            if (output_float_count > kMaximumAnimationFloats -
+                                         total_animation_floats)
+            {
+                return fail("The model exceeds the 16-million-float animation data limit.");
+            }
+            total_animation_floats += output_float_count;
+
+            std::vector<float> source_times(input_accessor.count);
+            if (cgltf_accessor_unpack_floats(
+                    &input_accessor, source_times.data(), source_times.size()) !=
+                source_times.size())
+            {
+                return fail("Could not decode an animation input timeline.");
+            }
+            for (std::size_t key = 0; key < source_times.size(); ++key)
+            {
+                if (!std::isfinite(source_times[key]) || source_times[key] < 0.0F ||
+                    (key != 0U && source_times[key] <= source_times[key - 1U]))
+                {
+                    return fail("Animation key times must be finite, non-negative, and strictly increasing.");
+                }
+            }
+
+            std::vector<float> source_values(
+                static_cast<std::size_t>(output_float_count));
+            if (cgltf_accessor_unpack_floats(
+                    &output_accessor, source_values.data(), source_values.size()) !=
+                source_values.size())
+            {
+                return fail("Could not decode an animation output accessor.");
+            }
+            for (float value : source_values)
+            {
+                if (!std::isfinite(value))
+                {
+                    return fail("An animation output contains a non-finite value.");
+                }
+            }
+
+            GltfAnimationChannel channel{};
+            channel.node_index = static_cast<std::uint32_t>(node_index);
+            channel.path = path;
+            channel.interpolation = interpolation;
+            channel.components = components;
+            channel.times = std::move(source_times);
+            const std::size_t key_value_count =
+                channel.times.size() * static_cast<std::size_t>(components);
+            channel.values.resize(key_value_count);
+            if (interpolation == GltfAnimationInterpolation::cubic_spline)
+            {
+                channel.in_tangents.resize(key_value_count);
+                channel.out_tangents.resize(key_value_count);
+            }
+
+            const auto convert_animation_value = [path](
+                const float* input, float* output) noexcept
+            {
+                switch (path)
+                {
+                case GltfAnimationPath::translation:
+                    output[0] = input[0];
+                    output[1] = -input[2];
+                    output[2] = input[1];
+                    break;
+                case GltfAnimationPath::rotation:
+                    output[0] = input[0];
+                    output[1] = -input[2];
+                    output[2] = input[1];
+                    output[3] = input[3];
+                    break;
+                case GltfAnimationPath::scale:
+                    output[0] = input[0];
+                    output[1] = input[2];
+                    output[2] = input[1];
+                    break;
+                }
+            };
+
+            for (std::size_t key = 0; key < channel.times.size(); ++key)
+            {
+                const std::size_t source_record =
+                    key * static_cast<std::size_t>(records_per_key);
+                const std::size_t target_offset =
+                    key * static_cast<std::size_t>(components);
+                if (interpolation == GltfAnimationInterpolation::cubic_spline)
+                {
+                    convert_animation_value(
+                        source_values.data() + source_record * components,
+                        channel.in_tangents.data() + target_offset);
+                    convert_animation_value(
+                        source_values.data() + (source_record + 1U) * components,
+                        channel.values.data() + target_offset);
+                    convert_animation_value(
+                        source_values.data() + (source_record + 2U) * components,
+                        channel.out_tangents.data() + target_offset);
+                }
+                else
+                {
+                    convert_animation_value(
+                        source_values.data() + key * components,
+                        channel.values.data() + target_offset);
+                }
+
+                if (path == GltfAnimationPath::rotation)
+                {
+                    const float* quaternion = channel.values.data() + target_offset;
+                    const float length_squared =
+                        quaternion[0] * quaternion[0] +
+                        quaternion[1] * quaternion[1] +
+                        quaternion[2] * quaternion[2] +
+                        quaternion[3] * quaternion[3];
+                    if (!std::isfinite(length_squared) ||
+                        length_squared <= 1.0e-12F)
+                    {
+                        return fail("Animation rotation keys must contain non-zero finite quaternions.");
+                    }
+                }
+            }
+
+            clip.duration_seconds = std::max(
+                clip.duration_seconds, channel.times.back());
+            clip.channels.push_back(std::move(channel));
+        }
+
+        result.mesh.animations.push_back(std::move(clip));
+    }
+
     while (!pending_nodes.empty())
     {
         NodeVisit visit = std::move(pending_nodes.back());
