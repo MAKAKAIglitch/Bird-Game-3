@@ -44,6 +44,7 @@ struct FlightControl
     double yaw = 0.0;   // [-1, 1]
     double ground_throttle = 0.0; // [-1, 1], forward/reverse ground motion
     double ground_steer = 0.0;   // [-1, 1], left/right ground steering
+    double ground_pitch = 0.0;   // [-1, 1], nose-up/down on the ground
 };
 
 struct FlightEnvironment
@@ -82,6 +83,8 @@ struct FlightParameters
     double ground_acceleration_mps2 = 3.0;
     double ground_braking_mps2 = 6.0;
     double ground_turn_rate_rad_s = 1.6;
+    double ground_pitch_rate_rad_s = 0.9;
+    double maximum_ground_pitch_rad = 0.28;
     double ground_lateral_friction_per_s = 8.0;
 };
 
