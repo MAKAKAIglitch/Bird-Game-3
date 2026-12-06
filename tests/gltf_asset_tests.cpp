@@ -1,6 +1,9 @@
 #include "assets/gltf_asset.hpp"
 
 #include <filesystem>
+#include <cmath>
+#include <cstdint>
+#include <vector>
 #include <iostream>
 #include <string_view>
 
@@ -52,6 +55,56 @@ int test_valid_embedded_triangle()
     return 0;
 }
 
+
+int test_load_active_scene_triangle()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_ASSET_DIR) / "minimal_triangle.gltf";
+    const bg3::assets::GltfMeshResult result =
+        bg3::assets::load_gltf_scene_mesh(fixture);
+
+    if (!result.success)
+    {
+        std::cerr << "Runtime importer error: " << result.error << '\n';
+        return fail("valid triangle could not be loaded by the runtime importer");
+    }
+
+    if (result.mesh.vertices.size() != 3 ||
+        result.mesh.indices != std::vector<std::uint32_t>{0, 1, 2})
+    {
+        return fail("runtime triangle geometry counts or indices are incorrect");
+    }
+
+    const auto close = [](float left, float right)
+    {
+        return std::abs(left - right) <= 1.0e-5F;
+    };
+    const auto& first = result.mesh.vertices[0];
+    const auto& second = result.mesh.vertices[1];
+    const auto& third = result.mesh.vertices[2];
+
+    if (!close(first.position[0], 0.0F) ||
+        !close(first.position[1], 0.0F) ||
+        !close(first.position[2], 0.0F) ||
+        !close(second.position[0], 1.0F) ||
+        !close(second.position[1], 0.0F) ||
+        !close(second.position[2], 0.0F) ||
+        !close(third.position[0], 0.0F) ||
+        !close(third.position[1], 0.0F) ||
+        !close(third.position[2], 1.0F))
+    {
+        return fail("glTF Y-up to game Z-up position conversion is incorrect");
+    }
+
+    if (!close(first.normal[0], 0.0F) ||
+        !close(first.normal[1], -1.0F) ||
+        !close(first.normal[2], 0.0F))
+    {
+        return fail("glTF normal conversion is incorrect");
+    }
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -89,6 +142,7 @@ int test_missing_file()
 int main()
 {
     if (test_valid_embedded_triangle() != 0 ||
+        test_load_active_scene_triangle() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
