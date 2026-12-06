@@ -113,7 +113,7 @@ It should open a window, print the selected Vulkan GPU, and render the debug gri
 
 ## Windows
 
-Install Visual Studio 2022 with the Desktop development with C++ workload, CMake, Git, and the official Vulkan SDK from LunarG. The SDK's Bin directory must be available so CMake can find glslangValidator.
+Install Visual Studio 2022 with the Desktop development with C++ workload, CMake, and Git. The `run.bat` launcher checks for an existing LunarG Vulkan SDK. If `glslangValidator` is missing and WinGet is available, it asks before installing the official `KhronosGroup.VulkanSDK` package. The install is machine-wide, can require administrator approval, downloads about 300 MB, and needs roughly 1 GB of free disk space. Without WinGet, install the SDK manually from [LunarG](https://vulkan.lunarg.com/sdk/home). The launcher refreshes the SDK environment path after installation before configuring CMake.
 
 ### Quick launch
 
@@ -177,6 +177,7 @@ See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for upstream links and l
 
 ## Troubleshooting
 
+- **`glslangValidator` not found:** run `run.bat` again and accept the official LunarG Vulkan SDK install prompt, or install the SDK manually from [LunarG](https://vulkan.lunarg.com/sdk/home). Open a new terminal after a manual install so the `VULKAN_SDK` environment variable is refreshed.
 - **Vulkan package not found:** install the Vulkan SDK/development package and rerun CMake from a fresh build directory.
 - **No Vulkan physical device:** update/install the GPU vendor driver and verify that the Vulkan loader can see the driver.
 - **Window creation fails:** check SDL's error printed to the terminal and confirm the desktop session supports Vulkan.
