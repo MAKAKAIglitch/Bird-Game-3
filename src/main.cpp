@@ -357,7 +357,7 @@ int run_application(const std::filesystem::path* model_path)
                             simulation_state.grounded,
                             flight.contact_event(),
                             !has_skinned_model || model_animator.one_shot_finished(),
-                            ground_speed_mps > 0.15);
+                            ground_speed_mps);
                         renderer.set_bird_state(
                             flight.interpolated_state(),
                             flight.interpolated_wingbeat_phase_rad(),
