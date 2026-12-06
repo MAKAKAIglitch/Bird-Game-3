@@ -36,6 +36,7 @@ private:
     bool create_logical_device();
     bool create_swapchain();
     bool create_image_views();
+    bool create_depth_resources();
     bool create_render_pass();
     bool create_graphics_pipeline();
     bool create_debug_vertex_buffer();
@@ -55,6 +56,7 @@ private:
 
     void cleanup_graphics_pipeline() noexcept;
     void cleanup_debug_geometry() noexcept;
+    void cleanup_depth_resources() noexcept;
     void cleanup_swapchain() noexcept;
     void cleanup() noexcept;
 
@@ -70,9 +72,13 @@ private:
 
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkFormat swapchainImageFormat_ = VK_FORMAT_UNDEFINED;
+    VkFormat depthFormat_ = VK_FORMAT_UNDEFINED;
     VkExtent2D swapchainExtent_{};
     std::vector<VkImage> swapchainImages_;
     std::vector<VkImageView> swapchainImageViews_;
+    std::vector<VkImage> depthImages_;
+    std::vector<VkDeviceMemory> depthImageMemories_;
+    std::vector<VkImageView> depthImageViews_;
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     VkPipelineLayout graphicsPipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline graphicsPipeline_ = VK_NULL_HANDLE;
