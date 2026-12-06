@@ -1,0 +1,32 @@
+# Third-party notices
+
+Bird Game 3 fetches the following dependencies at CMake configure time. Versions are pinned to release tags rather than tracking moving branches.
+
+| Dependency | Pinned version | Upstream | License | Purpose |
+|---|---|---|---|---|
+| SDL | 3.4.22 (release-3.4.22) | https://github.com/libsdl-org/SDL | zlib | Window creation, input, Vulkan surface integration |
+| Jolt Physics | 5.7.0 (v5.7.0) | https://github.com/jrouwe/JoltPhysics | MIT | Rigid-body physics and collision detection |
+| Vulkan headers/loader | System Vulkan SDK or distribution packages | https://github.com/KhronosGroup/Vulkan-Headers and https://github.com/KhronosGroup/Vulkan-Loader | Apache 2.0 (Khronos Vulkan components; see upstream notices) | Graphics API headers and loader |
+
+## Verification notes
+
+Dependency metadata was checked against the official upstream repositories and release pages on 2026-12-06. Popularity figures change frequently and are intentionally not copied into this permanent file.
+
+- SDL upstream repository: https://github.com/libsdl-org/SDL
+- SDL 3.4.22 release: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22
+- Jolt upstream repository: https://github.com/jrouwe/JoltPhysics
+- Jolt 5.7.0 release: https://github.com/jrouwe/JoltPhysics/releases/tag/v5.7.0
+- Vulkan Registry: https://registry.khronos.org/vulkan/
+
+## License handling
+
+The licenses above describe the upstream projects. Their license texts and any required notices remain with the corresponding dependency sources fetched into the local build tree. Do not copy third-party source files into the Bird Game 3 repository without also preserving their required notices.
+
+Before adding any dependency or asset:
+1. Confirm the canonical upstream repository.
+2. Pin a stable release or immutable commit.
+3. Check maintenance activity, open security advisories, and release notes.
+4. Read the actual license and any additional contributor terms.
+5. Record the dependency and purpose here.
+
+This file is a project dependency record, not legal advice.
