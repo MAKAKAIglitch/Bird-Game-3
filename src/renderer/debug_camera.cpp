@@ -1,6 +1,7 @@
 #include "renderer/debug_camera.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cmath>
 
 namespace bg3::renderer
@@ -15,11 +16,6 @@ constexpr float kVerticalFieldOfView = 65.0F * kPi / 180.0F;
 float dot(const Vec3f& a, const Vec3f& b) noexcept
 {
     return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-Vec3f subtract(const Vec3f& a, const Vec3f& b) noexcept
-{
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
 Vec3f multiply(const Vec3f& value, float scalar) noexcept
