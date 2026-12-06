@@ -57,7 +57,7 @@ For a player bird, aim for:
 - A skin with inverse bind matrices and JOINTS_0 / WEIGHTS_0 where skeletal deformation is used.
 - Name the one-cycle wingbeat clip `flap_cycle` (or `flap`); the runtime discovers it by semantic name and synchronizes it to the flight simulator's 6 Hz phase.
 - Name `idle`, `glide`, and `stall` clips as seamless loops; these roles loop on elapsed time.
-- Name `takeoff` and `landing` clips for one-shot playback. They hold their final pose; flight-sandbox ground-contact events.
+- Name `takeoff` and `landing` clips for one-shot playback. They hold their final pose and are triggered by flight-sandbox ground-contact events.
 - Additional named clips for ground movement can be added when locomotion is implemented.
 - Separate material groups for body plumage, primary feathers, secondary feathers, beak, eyes, and feet where that improves shading or animation.
 - A sensible origin near the body's centre of mass or another documented rig reference.
