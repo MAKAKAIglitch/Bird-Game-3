@@ -13,6 +13,8 @@ struct DebugLineVertex
     float color[3]{};
 };
 
+static_assert(sizeof(DebugLineVertex) == sizeof(float) * 6U);
+
 struct DebugForceBatch
 {
     std::array<DebugLineVertex, 8> vertices{};
