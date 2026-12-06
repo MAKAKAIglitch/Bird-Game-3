@@ -57,11 +57,11 @@ The first dependency-free force model is implemented in the simulation module un
 - Pitch, roll, and yaw control torques with angular damping.
 - Semi-implicit Euler integration for a caller-supplied fixed timestep.
 
-A reusable fixed-step accumulator lives under `src/simulation/fixed_step_clock.*`. It defaults to 120 Hz, limits the number of catch-up updates per frame, reports discarded backlog, and provides an interpolation alpha. The application loop still needs to connect this clock to live controls and the flight state.
+A reusable fixed-step accumulator lives under `src/simulation/fixed_step_clock.*`. It defaults to 120 Hz, limits the number of catch-up updates per frame, reports discarded backlog, and provides an interpolation alpha. `FlightSandbox` connects it to per-frame keyboard controls, stores previous/current flight states, and supplies interpolated state to the renderer.
 
-The module is a tunable gameplay approximation, not CFD and not yet a biologically calibrated pigeon model. The default species-like parameters are placeholders for prototyping. Wing-stroke kinematics, dynamic stall, feather deformation, and unsteady airflow remain future work. See [FLIGHT_MODEL.md](FLIGHT_MODEL.md).
+The module is a tunable gameplay approximation, not CFD and not yet a biologically calibrated pigeon model. The first sandbox uses averaged wingbeat thrust rather than articulated flapping and has not yet been tuned against recorded pigeon flight data. The default species-like parameters are placeholders for prototyping. Wing-stroke kinematics, dynamic stall, feather deformation, and unsteady airflow remain future work. See [FLIGHT_MODEL.md](FLIGHT_MODEL.md).
 
-The simulation library has no SDL, Vulkan, or Jolt dependency. Its aerodynamic and fixed-step clock tests can be configured independently so contributors can work on the flight model without installing graphics SDKs.
+The simulation library has no SDL, Vulkan, or Jolt dependency. Its aerodynamic, fixed-step clock, and flight-sandbox tests can be configured independently so contributors can work on the flight model without installing graphics SDKs.
 
 ## Asset pipeline
 
@@ -96,14 +96,14 @@ The current renderer:
 4. Selects a physical GPU with a graphics queue that supports presentation and VK_KHR_swapchain.
 5. Creates a logical device and queue.
 6. Creates a swapchain, image views, render pass, framebuffers, command buffers, semaphores, and fences.
-7. Records a clear-color render pass, binds the debug-line graphics pipeline and vertex buffer, pushes the camera view-projection matrix, and draws the scene.
+7. Records a clear-color render pass, binds the debug-line graphics pipeline and vertex buffer, pushes camera and model transforms, and draws the grid plus the state-driven bird placeholder.
 8. Recreates swapchain-dependent resources after the window size changes.
-The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. This is debug geometry rather than a production mesh. The debug pipeline uses per-swapchain depth attachments and depth testing. Debug builds can enable `VK_LAYER_KHRONOS_validation` when the layer and `VK_EXT_debug_utils` are installed; warnings and errors are sent to a callback, while Release builds omit the layer. Validation on real Windows/Linux GPU sessions, texture upload, and a glTF runtime importer remain unfinished. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
+The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. The flight sandbox now feeds position and Euler orientation into a model transform, and the camera follows the bird's translation. This is debug geometry rather than a production mesh. The debug pipeline uses per-swapchain depth attachments and depth testing. Debug builds can enable `VK_LAYER_KHRONOS_validation` when the layer and `VK_EXT_debug_utils` are installed; warnings and errors are sent to a callback, while Release builds omit the layer. Validation on real Windows/Linux GPU sessions, texture upload, and a glTF runtime importer remain unfinished. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
 
 ## Next technical milestones
 
 1. Verify Debug validation output and the complete renderer on Windows and Linux GPUs.
 2. Add GPU mesh and texture upload for runtime glTF assets.
-3. Connect the aerodynamic simulation to a fixed-step clock and a flight controller.
-4. Add force debug visualization and a small outdoor test scene.
+3. Add force debug visualization and tune the flight response against reference data.
+4. Add articulated wingbeat animation driven by the flight controls.
 5. Implement runtime glTF mesh/material upload and import the first detailed pigeon.
