@@ -82,9 +82,11 @@ if(BG3_BUILD_TOOLS)
         src/assets/cgltf_impl.cpp
         src/assets/gltf_asset.cpp
     )
-    target_include_directories(bg3_assets
-        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
-        SYSTEM PRIVATE ${cgltf_SOURCE_DIR}
+    target_include_directories(bg3_assets PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_include_directories(bg3_assets SYSTEM PRIVATE
+        ${cgltf_SOURCE_DIR}
     )
     target_compile_features(bg3_assets PUBLIC cxx_std_20)
 
