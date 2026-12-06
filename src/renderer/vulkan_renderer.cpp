@@ -904,7 +904,6 @@ bool VulkanRenderer::create_depth_resources()
             return false;
         }
 
-        allocatedMemoryTypeIndex = memoryTypeIndex;
 
         VkMemoryAllocateInfo allocationInfo{};
         allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
