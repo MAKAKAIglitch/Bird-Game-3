@@ -1,0 +1,17 @@
+# Prototype pigeon model
+
+`prototype_pigeon.gltf` is an original low-poly prototype asset created for Bird Game 3.
+
+- Author/source: generated specifically for this repository; no third-party mesh, texture, animation, or code was used.
+- Geometry: approximately 1,876 vertices and 2,960 triangles across four material groups.
+- Rig: body, left wing, right wing, tail, and head joints.
+- Animation: `flap_cycle`, one complete symmetric wingbeat cycle.
+- Format: self-contained glTF 2.0 with embedded binary data.
+
+## License
+
+The model geometry, material values, skeleton, and animation data in this file are dedicated to the public domain under **CC0 1.0 Universal**. You may copy, modify, redistribute, and use the asset commercially without attribution.
+
+CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/
+
+This is a simple engineering prototype, not a finished or anatomically accurate pigeon model.
