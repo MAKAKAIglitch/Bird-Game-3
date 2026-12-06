@@ -20,12 +20,12 @@ There is no 3D geometry or playable bird yet. Jolt Physics is fetched and linked
 Install the build tools and Vulkan development files:
 
 ```sh
-sudo dnf install git cmake gcc-c++ ninja-build \\
-  vulkan-headers vulkan-loader-devel \\
-  libX11-devel libXext-devel libXrandr-devel libXcursor-devel \\
-  libXi-devel libXfixes-devel libXScrnSaver-devel \\
-  wayland-devel wayland-protocols-devel libxkbcommon-devel \\
-  libdrm-devel mesa-libEGL-devel mesa-libGL-devel \\
+sudo dnf install git cmake gcc-c++ ninja-build \
+  vulkan-headers vulkan-loader-devel \
+  libX11-devel libXext-devel libXrandr-devel libXcursor-devel \
+  libXi-devel libXfixes-devel libXScrnSaver-devel \
+  wayland-devel wayland-protocols-devel libxkbcommon-devel \
+  libdrm-devel mesa-libEGL-devel mesa-libGL-devel \
   alsa-lib-devel pulseaudio-libs-devel libdecor-devel
 ```
 
