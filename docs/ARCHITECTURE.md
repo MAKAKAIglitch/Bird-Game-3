@@ -98,12 +98,12 @@ The current renderer:
 6. Creates a swapchain, image views, render pass, framebuffers, command buffers, semaphores, and fences.
 7. Records a clear-color render pass, binds the debug-line graphics pipeline and vertex buffer, pushes the camera view-projection matrix, and draws the scene.
 8. Recreates swapchain-dependent resources after the window size changes.
-The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. This is debug geometry rather than a production mesh. The debug pipeline now uses per-swapchain depth attachments and depth testing. Vulkan validation layers, texture upload, and a real glTF runtime importer remain future work. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
+The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. This is debug geometry rather than a production mesh. The debug pipeline uses per-swapchain depth attachments and depth testing. Debug builds can enable `VK_LAYER_KHRONOS_validation` when the layer and `VK_EXT_debug_utils` are installed; warnings and errors are sent to a callback, while Release builds omit the layer. Validation on real Windows/Linux GPU sessions, texture upload, and a glTF runtime importer remain unfinished. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
 
 ## Next technical milestones
 
-1. Add Vulkan validation-layer support for Debug builds and verify the current scene on Windows and Linux.
-2. Add depth testing and a more complete debug scene.
+1. Verify Debug validation output and the complete renderer on Windows and Linux GPUs.
+2. Add GPU mesh and texture upload for runtime glTF assets.
 3. Connect the aerodynamic simulation to a fixed-step clock and a flight controller.
 4. Add force debug visualization and a small outdoor test scene.
 5. Implement runtime glTF mesh/material upload and import the first detailed pigeon.
