@@ -62,7 +62,7 @@ Inspect a model:
 
     ./build-assets/bg3_asset_inspector path/to/bird.glb
 
-The inspector validates glTF structure and local buffer references, inventories model features, and reports likely rigging/texture gaps. It does not render the model or decode image pixels. See [ASSET_PIPELINE.md](ASSET_PIPELINE.md) for the model contribution specification.
+The inspector's default mode validates glTF structure and inventories model features. Its `--mesh` mode also decodes supported PNG/JPEG PBR textures and reports CPU mesh/material/texture counts and bounds; it does not render the model. Use the game executable with `--model` to exercise Vulkan upload and drawing. See [ASSET_PIPELINE.md](ASSET_PIPELINE.md) for supported formats and limitations.
 
 ## Linux (Fedora)
 
@@ -90,7 +90,7 @@ Run the Vulkan debug scene:
 
 Run with the repository's embedded test triangle:
 
-    ./build/birdgame --model tests/assets/minimal_triangle.gltf
+    ./build/birdgame --model tests/assets/material_triangle.gltf
 
 Run with another static glTF/GLB mesh:
 
