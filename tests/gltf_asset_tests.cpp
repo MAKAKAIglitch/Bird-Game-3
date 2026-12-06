@@ -933,6 +933,60 @@ int test_semantic_flight_animation_crossfades()
         return fail("ground-walk clip did not loop at its animation duration");
     }
 
+    bg3::assets::GltfFlightAnimator slow_walk_animator(clips);
+    auto slow_walk_pose = slow_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, 0.5);
+    slow_walk_pose = slow_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, 0.5);
+    const auto slow_walk_target = bg3::assets::sample_gltf_animation(
+        mesh, clips.ground_walk, 0.10F, true);
+    if (!slow_walk_pose.success || !slow_walk_target.success ||
+        !same_pose(slow_walk_pose, slow_walk_target))
+    {
+        return fail("ground-walk playback should slow down with taxi speed");
+    }
+
+    bg3::assets::GltfFlightAnimator fast_walk_animator(clips);
+    auto fast_walk_pose = fast_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, 2.0);
+    fast_walk_pose = fast_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, 2.0);
+    const auto fast_walk_target = bg3::assets::sample_gltf_animation(
+        mesh, clips.ground_walk, 0.40F, true);
+    if (!fast_walk_pose.success || !fast_walk_target.success ||
+        !same_pose(fast_walk_pose, fast_walk_target))
+    {
+        return fail("ground-walk playback should speed up with taxi speed");
+    }
+
+    bg3::assets::GltfFlightAnimator capped_walk_animator(clips);
+    auto capped_walk_pose = capped_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, 100.0);
+    capped_walk_pose = capped_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, 100.0);
+    const auto capped_walk_target = bg3::assets::sample_gltf_animation(
+        mesh, clips.ground_walk, 0.60F, true);
+    if (!capped_walk_pose.success || !capped_walk_target.success ||
+        !same_pose(capped_walk_pose, capped_walk_target))
+    {
+        return fail("ground-walk playback should be capped at three times normal speed");
+    }
+
+    const auto invalid_ground_speed = slow_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0,
+        std::numeric_limits<double>::quiet_NaN());
+    if (invalid_ground_speed.success || invalid_ground_speed.error.empty())
+    {
+        return fail("non-finite ground speed was not rejected by the flight animator");
+    }
+
     const auto flap_target = bg3::assets::sample_gltf_animation(
         mesh, clips.flap,
         static_cast<float>(mesh.animations[clips.flap].duration_seconds * 0.5F),
