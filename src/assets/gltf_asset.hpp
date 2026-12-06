@@ -88,6 +88,7 @@ struct GltfMeshMaterial
     float metallic_factor = 1.0F;
     float roughness_factor = 1.0F;
     std::uint32_t base_color_texture = kNoGltfTexture;
+    std::uint32_t metallic_roughness_texture = kNoGltfTexture;
     bool double_sided = false;
     bool alpha_mask = false;
     float alpha_cutoff = 0.5F;
