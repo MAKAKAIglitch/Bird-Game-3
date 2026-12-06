@@ -1,34 +1,43 @@
 # Architecture
 
-## Current decision status
+## Engine decision
 
-The project targets C++20+ and Vulkan rendering. The exact engine strategy is **not yet selected**. We will compare an established engine with a custom lightweight runtime before committing to a large engine-specific codebase.
+Bird Game 3 uses a **custom C++20 runtime with Vulkan**, built on top of mature open-source libraries. The project will own its game architecture, flight simulation, rendering integration, world streaming, and tools.
 
-The goal is to reuse mature systems wherever practical. Rewriting a renderer, editor, asset pipeline, physics engine, and world streamer simultaneously would create unnecessary risk.
+This is a deliberate trade-off: it gives the community full control and keeps the project independent of a large engine's internal architecture, but it means the project must build its own renderer, asset pipeline, editor tools, and streaming systems over time.
 
-## Candidate approaches
+We will reuse existing libraries instead of rewriting mature low-level systems without a clear reason.
 
-### Established engine
-Evaluate an engine that provides a renderer, editor, asset pipeline, animation, audio, world streaming, and platform support. Verify:
-- Vulkan support on the target platforms.
-- C++ extension and integration quality.
-- Runtime and editor performance on mid-range hardware.
-- License compatibility for a free open-source game.
-- Build reproducibility and contributor onboarding.
+## Evaluated directions
 
-### Custom C++ runtime
-A custom runtime provides direct control over Vulkan and CPU scheduling, but requires substantially more engineering. It should only be selected if the prototype demonstrates a concrete advantage that an existing engine cannot provide.
+| Candidate | Advantages | Trade-offs | Decision |
+|---|---|---|---|
+| O3DE | Full C++ engine, editor, renderer, streaming and tools; Apache 2.0-based open-source project | Large source/build footprint and engine-specific architecture; additional third-party license notices | Not selected for the initial runtime |
+| Unreal Engine 5 | Extensive ready-made game systems, editor, C++, Vulkan RHI | Epic's proprietary engine license and royalty terms do not match the project's goal of a fully permissive, independently forkable codebase | Not selected |
+| Custom SDL3 + Vulkan runtime | Direct control, small modular foundation, permissive dependency licenses, independent forks | Renderer, asset pipeline, world tools and streaming must be built by this project | **Selected** |
 
-## Proposed system boundaries
+The choice can be revisited through a public design discussion if a concrete technical reason emerges.
 
-These are logical boundaries, not a final folder/API commitment.
+## Initial dependency set
+
+Dependencies are pinned in CMake and listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
+- **SDL3 3.4.22:** window creation, input, and platform-specific Vulkan surface integration. zlib license.
+- **Vulkan SDK / loader:** graphics API headers, loader, and development tools. See the upstream Khronos/LunarG notices.
+- **Jolt Physics 5.7.0:** rigid-body simulation and collision detection. MIT license.
+
+Jolt handles rigid-body collisions and physical interactions. It does not replace the custom aerodynamic flight model.
+
+## System boundaries
+
+These are logical boundaries; the source tree may evolve as implementation progresses.
 
 - **Platform:** windowing, input, filesystem, timing, threads.
-- **Renderer:** Vulkan device, swapchain, render graph, materials, lighting, GPU resource lifetime.
+- **Renderer:** Vulkan instance/device, swapchain, render graph, materials, lighting, GPU resource lifetime.
 - **World:** terrain, streaming, spatial index, environment, weather.
 - **Bird:** species configuration, skeleton, animation, locomotion, flight controller.
 - **Aerodynamics:** lift, drag, thrust, stall, wind, turbulence.
-- **Physics:** rigid-body interactions, contacts, constraints, collision queries.
+- **Physics:** Jolt integration, contacts, constraints, collision queries.
 - **AI:** navigation, flocking, perception, behavior.
 - **Combat:** attack windows, contact events, damage, recovery.
 - **Audio:** spatial sound, bird calls, environment.
@@ -37,7 +46,7 @@ These are logical boundaries, not a final folder/API commitment.
 
 ## Flight simulation
 
-Flight should be force-based. The first prototype should model:
+Flight is force-based. The first prototype should model:
 - Gravity and mass.
 - Air-relative velocity.
 - Lift and drag.
@@ -50,12 +59,13 @@ Start with a stable, testable simplified model. Increase fidelity only when meas
 
 ## CPU and SIMD strategy
 
-- Portable scalar implementation is the correctness reference.
+- Portable scalar implementation is the correctness reference for custom aerodynamic calculations.
 - Optimized implementations are selected at runtime after CPU feature detection.
-- AVX2/FMA3 is an optimization path, not a minimum requirement.
-- AVX-512 is optional and must never be assumed available.
+- AVX2/FMA3 is an optional optimization path, not a minimum requirement.
+- AVX-512 is optional and disabled by default.
+- Jolt's optional AVX2 build setting is a build-time target choice, not runtime dispatch. Keep it OFF for general-purpose builds.
 - SIMD code must be tested against the scalar reference within defined tolerances.
-- Avoid compiling the entire executable for the newest instruction set; isolate optimized code paths.
+- Avoid compiling the whole executable for the newest instruction set; isolate optimized code paths.
 - Profile before optimizing. Memory layout, batching, and job scheduling may matter more than instruction width.
 
 ## Performance principles
@@ -67,6 +77,19 @@ Start with a stable, testable simplified model. Increase fidelity only when meas
 - LOD for meshes, feathers, animation, and AI.
 - Explicit CPU/GPU budgets and repeatable benchmarks.
 
-## First technical milestone
+## Current implementation
 
-Build a small flight sandbox with one bird, a simple environment, debug visualization of aerodynamic forces, and repeatable tests. Engine selection and dependency choices must be recorded before large-scale implementation.
+The current bootstrap:
+1. Initializes SDL3 video.
+2. Creates a Vulkan-capable window.
+3. Retrieves the Vulkan instance extensions required by SDL3.
+4. Creates a Vulkan instance and presentation surface.
+5. Enumerates physical devices.
+6. Selects a device with a graphics queue that supports presentation.
+7. Reports the selected GPU and Vulkan API version.
+
+It does not yet create a logical device, swapchain, render pass, or graphics pipeline.
+
+## Next technical milestone
+
+Create the Vulkan logical device and swapchain, then render a first clear-color frame. After that, add debug geometry and a simple outdoor test scene before importing the first bird model.
