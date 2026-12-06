@@ -25,6 +25,8 @@ public:
 
     bool initialize();
     bool upload_static_mesh(const assets::GltfMeshData& mesh);
+    bool set_skinning_palettes(
+        const std::vector<std::vector<std::array<float, 16>>>& palettes);
     bool draw_frame();
     void process_event(const SDL_Event& event);
     void update_camera(float delta_time_s);
@@ -53,6 +55,9 @@ private:
     bool select_physical_device();
     bool create_logical_device();
     bool create_mesh_descriptor_set_layout();
+    bool create_mesh_skinning_descriptor_set_layout();
+    bool create_mesh_skinning_resources();
+    bool update_mesh_skinning_buffer(std::uint32_t frame_index);
     bool create_swapchain();
     bool create_image_views();
     bool create_depth_resources();
@@ -80,6 +85,7 @@ private:
 
     void cleanup_graphics_pipeline() noexcept;
     void cleanup_static_mesh() noexcept;
+    void cleanup_mesh_skinning_resources() noexcept;
     void cleanup_gpu_mesh_texture(GpuMeshTexture& texture) noexcept;
     void cleanup_debug_geometry() noexcept;
     void cleanup_force_vertex_buffers() noexcept;
@@ -113,6 +119,7 @@ private:
     VkPipeline graphicsPipeline_ = VK_NULL_HANDLE;
     VkPipeline meshPipeline_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout meshDescriptorSetLayout_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout meshSkinningDescriptorSetLayout_ = VK_NULL_HANDLE;
     VkBuffer debugVertexBuffer_ = VK_NULL_HANDLE;
     VkDeviceMemory debugVertexMemory_ = VK_NULL_HANDLE;
     VkBuffer meshVertexBuffer_ = VK_NULL_HANDLE;
@@ -126,6 +133,16 @@ private:
     std::vector<GpuMeshTexture> meshBaseColorTextures_;
     std::vector<GpuMeshTexture> meshMetallicRoughnessTextures_;
     std::vector<assets::GltfMeshPrimitive> meshPrimitives_;
+    VkDescriptorPool meshSkinningDescriptorPool_ = VK_NULL_HANDLE;
+    std::array<VkDescriptorSet, kFramesInFlight> meshSkinningDescriptorSets_{};
+    std::array<VkBuffer, kFramesInFlight> meshSkinPaletteBuffers_{};
+    std::array<VkDeviceMemory, kFramesInFlight> meshSkinPaletteMemories_{};
+    std::array<void*, kFramesInFlight> meshSkinPaletteMapped_{};
+    std::array<bool, kFramesInFlight> meshSkinPaletteMemoryCoherent_{};
+    VkDeviceSize meshSkinPaletteStride_ = 0;
+    VkDeviceSize meshSkinPaletteBufferSize_ = 0;
+    std::vector<std::uint32_t> meshSkinPaletteDynamicOffsets_;
+    std::vector<std::vector<std::array<float, 16>>> meshSkinPalettes_;
     std::uint32_t debugVertexCount_ = 0;
     std::array<VkBuffer, kFramesInFlight> forceVertexBuffers_{};
     std::array<VkDeviceMemory, kFramesInFlight> forceVertexMemories_{};
