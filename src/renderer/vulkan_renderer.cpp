@@ -1266,19 +1266,25 @@ bool VulkanRenderer::create_mesh_pipeline()
     shaderStages[1].module = fragmentModule;
     shaderStages[1].pName = entryPoint;
 
-    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 8U);
+    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 16U);
     const VkVertexInputBindingDescription vertexBinding{
         0,
         static_cast<std::uint32_t>(sizeof(assets::GltfMeshVertex)),
         VK_VERTEX_INPUT_RATE_VERTEX
     };
-    const std::array<VkVertexInputAttributeDescription, 3> vertexAttributes{{
+    const std::array<VkVertexInputAttributeDescription, 6> vertexAttributes{{
         {0, 0, VK_FORMAT_R32G32B32_SFLOAT,
          static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, position))},
         {1, 0, VK_FORMAT_R32G32B32_SFLOAT,
          static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, normal))},
         {2, 0, VK_FORMAT_R32G32_SFLOAT,
-         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, texcoord))}
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, texcoord))},
+        {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, base_color))},
+        {4, 0, VK_FORMAT_R32G32_SFLOAT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, metallic_roughness))},
+        {5, 0, VK_FORMAT_R32G32_SFLOAT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, material_options))}
     }};
 
     VkPipelineVertexInputStateCreateInfo vertexInput{};
