@@ -1,12 +1,13 @@
 #pragma once
 
+#include "renderer/debug_camera.hpp"
+
+#include <SDL3/SDL.h>
 #include <vulkan/vulkan.h>
 
 #include <array>
 #include <cstdint>
 #include <vector>
-
-struct SDL_Window;
 
 namespace bg3
 {
@@ -21,6 +22,8 @@ public:
 
     bool initialize();
     bool draw_frame();
+    void process_event(const SDL_Event& event);
+    void update_camera(float delta_time_s);
     void notify_window_resized() noexcept;
     void wait_idle() noexcept;
 
@@ -34,6 +37,8 @@ private:
     bool create_swapchain();
     bool create_image_views();
     bool create_render_pass();
+    bool create_graphics_pipeline();
+    bool create_debug_vertex_buffer();
     bool create_framebuffers();
     bool create_command_pool();
     bool create_command_buffers();
@@ -41,7 +46,15 @@ private:
     bool create_render_finished_semaphores();
     bool record_command_buffer(VkCommandBuffer commandBuffer, std::uint32_t imageIndex);
     bool recreate_swapchain();
+    bool create_shader_module(const std::vector<std::uint32_t>& code, VkShaderModule& module);
+    bool find_memory_type(
+        std::uint32_t type_filter,
+        VkMemoryPropertyFlags required,
+        VkMemoryPropertyFlags preferred,
+        std::uint32_t& memory_type_index) const noexcept;
 
+    void cleanup_graphics_pipeline() noexcept;
+    void cleanup_debug_geometry() noexcept;
     void cleanup_swapchain() noexcept;
     void cleanup() noexcept;
 
@@ -61,7 +74,11 @@ private:
     std::vector<VkImage> swapchainImages_;
     std::vector<VkImageView> swapchainImageViews_;
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
-    std::vector<VkFramebuffer> framebuffers_;
+    VkPipelineLayout graphicsPipelineLayout_ = VK_NULL_HANDLE;
+    VkPipeline graphicsPipeline_ = VK_NULL_HANDLE;
+    VkBuffer debugVertexBuffer_ = VK_NULL_HANDLE;
+    VkDeviceMemory debugVertexMemory_ = VK_NULL_HANDLE;
+    std::uint32_t debugVertexCount_ = 0;
 
     VkCommandPool commandPool_ = VK_NULL_HANDLE;
     std::array<VkCommandBuffer, kFramesInFlight> commandBuffers_{};
@@ -72,5 +89,7 @@ private:
     std::uint32_t currentFrame_ = 0;
     bool initialized_ = false;
     bool framebufferResized_ = false;
+    bool mouseLookActive_ = false;
+    bg3::renderer::DebugCamera camera_{};
 };
 } // namespace bg3
