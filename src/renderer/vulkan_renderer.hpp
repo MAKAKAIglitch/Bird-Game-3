@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/debug_camera.hpp"
+#include "simulation/aerodynamics.hpp"
 
 #include <SDL3/SDL.h>
 #include <vulkan/vulkan.h>
@@ -24,6 +25,7 @@ public:
     bool draw_frame();
     void process_event(const SDL_Event& event);
     void update_camera(float delta_time_s);
+    void set_bird_state(const simulation::FlightState& state) noexcept;
     void notify_window_resized() noexcept;
     void wait_idle() noexcept;
 
@@ -87,6 +89,16 @@ private:
     VkBuffer debugVertexBuffer_ = VK_NULL_HANDLE;
     VkDeviceMemory debugVertexMemory_ = VK_NULL_HANDLE;
     std::uint32_t debugVertexCount_ = 0;
+    std::uint32_t birdFirstVertex_ = 0;
+    std::uint32_t birdVertexCount_ = 0;
+    std::array<float, 16> birdModelMatrix_{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+    simulation::Vec3 lastBirdPosition_{};
+    bool hasLastBirdPosition_ = false;
 
     VkCommandPool commandPool_ = VK_NULL_HANDLE;
     std::array<VkCommandBuffer, kFramesInFlight> commandBuffers_{};
