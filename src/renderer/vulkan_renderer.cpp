@@ -352,6 +352,7 @@ bool VulkanRenderer::initialize()
         !create_depth_resources() ||
         !create_render_pass() ||
         !create_graphics_pipeline() ||
+        !create_mesh_pipeline() ||
         !create_debug_vertex_buffer() ||
         !create_force_vertex_buffers() ||
         !create_framebuffers() ||
@@ -1158,6 +1159,194 @@ bool VulkanRenderer::create_graphics_pipeline()
     return true;
 }
 
+
+bool VulkanRenderer::create_mesh_pipeline()
+{
+    const auto load_spirv = [](const std::string& path,
+                               std::vector<std::uint32_t>& output) -> bool
+    {
+        std::ifstream file(path, std::ios::binary | std::ios::ate);
+        if (!file)
+        {
+            std::cerr << "Cannot open compiled mesh shader: " << path << '\n';
+            return false;
+        }
+
+        const std::streamsize byte_count = file.tellg();
+        if (byte_count <= 0 ||
+            byte_count % static_cast<std::streamsize>(sizeof(std::uint32_t)) != 0)
+        {
+            std::cerr << "Compiled mesh shader has an invalid SPIR-V size: "
+                      << path << '\n';
+            return false;
+        }
+
+        output.resize(static_cast<std::size_t>(byte_count) / sizeof(std::uint32_t));
+        file.seekg(0, std::ios::beg);
+        if (!file.read(reinterpret_cast<char*>(output.data()), byte_count))
+        {
+            std::cerr << "Could not read compiled mesh shader: " << path << '\n';
+            output.clear();
+            return false;
+        }
+        return true;
+    };
+
+    if (graphicsPipelineLayout_ == VK_NULL_HANDLE)
+    {
+        std::cerr << "Mesh pipeline requires the scene pipeline layout.\n";
+        return false;
+    }
+
+    const std::string shaderDirectory = BG3_SHADER_DIR;
+    std::vector<std::uint32_t> vertexCode;
+    std::vector<std::uint32_t> fragmentCode;
+    if (!load_spirv(shaderDirectory + "/bird_mesh.vert.spv", vertexCode) ||
+        !load_spirv(shaderDirectory + "/bird_mesh.frag.spv", fragmentCode))
+    {
+        return false;
+    }
+
+    VkShaderModule vertexModule = VK_NULL_HANDLE;
+    VkShaderModule fragmentModule = VK_NULL_HANDLE;
+    if (!create_shader_module(vertexCode, vertexModule) ||
+        !create_shader_module(fragmentCode, fragmentModule))
+    {
+        if (vertexModule != VK_NULL_HANDLE)
+        {
+            vkDestroyShaderModule(device_, vertexModule, nullptr);
+        }
+        if (fragmentModule != VK_NULL_HANDLE)
+        {
+            vkDestroyShaderModule(device_, fragmentModule, nullptr);
+        }
+        return false;
+    }
+
+    constexpr char entryPoint[] = "main";
+    std::array<VkPipelineShaderStageCreateInfo, 2> shaderStages{};
+    shaderStages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    shaderStages[0].module = vertexModule;
+    shaderStages[0].pName = entryPoint;
+    shaderStages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    shaderStages[1].module = fragmentModule;
+    shaderStages[1].pName = entryPoint;
+
+    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 8U);
+    const VkVertexInputBindingDescription vertexBinding{
+        0,
+        static_cast<std::uint32_t>(sizeof(assets::GltfMeshVertex)),
+        VK_VERTEX_INPUT_RATE_VERTEX
+    };
+    const std::array<VkVertexInputAttributeDescription, 3> vertexAttributes{{
+        {0, 0, VK_FORMAT_R32G32B32_SFLOAT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, position))},
+        {1, 0, VK_FORMAT_R32G32B32_SFLOAT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, normal))},
+        {2, 0, VK_FORMAT_R32G32_SFLOAT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, texcoord))}
+    }};
+
+    VkPipelineVertexInputStateCreateInfo vertexInput{};
+    vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    vertexInput.vertexBindingDescriptionCount = 1;
+    vertexInput.pVertexBindingDescriptions = &vertexBinding;
+    vertexInput.vertexAttributeDescriptionCount =
+        static_cast<std::uint32_t>(vertexAttributes.size());
+    vertexInput.pVertexAttributeDescriptions = vertexAttributes.data();
+
+    VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+    inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    inputAssembly.primitiveRestartEnable = VK_FALSE;
+
+    VkPipelineViewportStateCreateInfo viewportState{};
+    viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.viewportCount = 1;
+    viewportState.scissorCount = 1;
+
+    VkPipelineRasterizationStateCreateInfo rasterization{};
+    rasterization.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterization.depthClampEnable = VK_FALSE;
+    rasterization.rasterizerDiscardEnable = VK_FALSE;
+    rasterization.polygonMode = VK_POLYGON_MODE_FILL;
+    rasterization.cullMode = VK_CULL_MODE_NONE;
+    rasterization.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterization.depthBiasEnable = VK_FALSE;
+    rasterization.lineWidth = 1.0F;
+
+    VkPipelineMultisampleStateCreateInfo multisampling{};
+    multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    VkPipelineColorBlendAttachmentState colorBlendAttachment{};
+    colorBlendAttachment.blendEnable = VK_FALSE;
+    colorBlendAttachment.colorWriteMask =
+        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+        VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+
+    VkPipelineColorBlendStateCreateInfo colorBlending{};
+    colorBlending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    colorBlending.logicOpEnable = VK_FALSE;
+    colorBlending.attachmentCount = 1;
+    colorBlending.pAttachments = &colorBlendAttachment;
+
+    constexpr std::array<VkDynamicState, 2> dynamicStates{
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR
+    };
+    VkPipelineDynamicStateCreateInfo dynamicState{};
+    dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicState.dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size());
+    dynamicState.pDynamicStates = dynamicStates.data();
+
+    VkPipelineDepthStencilStateCreateInfo depthStencil{};
+    depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depthStencil.depthTestEnable = VK_TRUE;
+    depthStencil.depthWriteEnable = VK_TRUE;
+    depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
+    depthStencil.depthBoundsTestEnable = VK_FALSE;
+    depthStencil.stencilTestEnable = VK_FALSE;
+
+    VkGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.stageCount = static_cast<std::uint32_t>(shaderStages.size());
+    pipelineInfo.pStages = shaderStages.data();
+    pipelineInfo.pVertexInputState = &vertexInput;
+    pipelineInfo.pInputAssemblyState = &inputAssembly;
+    pipelineInfo.pViewportState = &viewportState;
+    pipelineInfo.pRasterizationState = &rasterization;
+    pipelineInfo.pMultisampleState = &multisampling;
+    pipelineInfo.pDepthStencilState = &depthStencil;
+    pipelineInfo.pColorBlendState = &colorBlending;
+    pipelineInfo.pDynamicState = &dynamicState;
+    pipelineInfo.layout = graphicsPipelineLayout_;
+    pipelineInfo.renderPass = renderPass_;
+    pipelineInfo.subpass = 0;
+
+    const VkResult result = vkCreateGraphicsPipelines(
+        device_, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &meshPipeline_);
+
+    vkDestroyShaderModule(device_, vertexModule, nullptr);
+    vkDestroyShaderModule(device_, fragmentModule, nullptr);
+
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating the Vulkan static-mesh pipeline failed with VkResult "
+                  << result << '\n';
+        if (meshPipeline_ != VK_NULL_HANDLE)
+        {
+            vkDestroyPipeline(device_, meshPipeline_, nullptr);
+            meshPipeline_ = VK_NULL_HANDLE;
+        }
+        return false;
+    }
+
+    return true;
+}
+
 bool VulkanRenderer::find_memory_type(
     std::uint32_t type_filter,
     VkMemoryPropertyFlags required,
@@ -1502,6 +1691,383 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
     return true;
 }
 
+
+bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
+{
+    if (!initialized_ || device_ == VK_NULL_HANDLE ||
+        commandPool_ == VK_NULL_HANDLE)
+    {
+        std::cerr << "Static mesh upload requires an initialized renderer.\n";
+        return false;
+    }
+
+    if (mesh.vertices.empty() || mesh.indices.empty() ||
+        (mesh.indices.size() % 3U) != 0U ||
+        mesh.indices.size() > std::numeric_limits<std::uint32_t>::max())
+    {
+        std::cerr << "Static mesh has an invalid vertex or triangle index count.\n";
+        return false;
+    }
+
+    for (const assets::GltfMeshVertex& vertex : mesh.vertices)
+    {
+        for (const float value : vertex.position)
+        {
+            if (!std::isfinite(value))
+            {
+                std::cerr << "Static mesh contains a non-finite position.\n";
+                return false;
+            }
+        }
+        for (const float value : vertex.normal)
+        {
+            if (!std::isfinite(value))
+            {
+                std::cerr << "Static mesh contains a non-finite normal.\n";
+                return false;
+            }
+        }
+        for (const float value : vertex.texcoord)
+        {
+            if (!std::isfinite(value))
+            {
+                std::cerr << "Static mesh contains a non-finite texture coordinate.\n";
+                return false;
+            }
+        }
+    }
+    for (const std::uint32_t index : mesh.indices)
+    {
+        if (index >= mesh.vertices.size())
+        {
+            std::cerr << "Static mesh index references a missing vertex.\n";
+            return false;
+        }
+    }
+
+    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 8U);
+    const VkDeviceSize vertexBytes =
+        static_cast<VkDeviceSize>(mesh.vertices.size()) *
+        static_cast<VkDeviceSize>(sizeof(assets::GltfMeshVertex));
+    const VkDeviceSize indexBytes =
+        static_cast<VkDeviceSize>(mesh.indices.size()) *
+        static_cast<VkDeviceSize>(sizeof(std::uint32_t));
+    if (vertexBytes == 0 || indexBytes == 0 ||
+        vertexBytes > std::numeric_limits<VkDeviceSize>::max() - indexBytes)
+    {
+        std::cerr << "Static mesh buffer size overflowed.\n";
+        return false;
+    }
+    const VkDeviceSize stagingBytes = vertexBytes + indexBytes;
+
+    VkBuffer stagingBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+    VkBuffer nextVertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory nextVertexMemory = VK_NULL_HANDLE;
+    VkBuffer nextIndexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory nextIndexMemory = VK_NULL_HANDLE;
+    VkCommandBuffer uploadCommandBuffer = VK_NULL_HANDLE;
+
+    const auto destroy_upload_resources = [&]()
+    {
+        if (uploadCommandBuffer != VK_NULL_HANDLE)
+        {
+            vkFreeCommandBuffers(
+                device_, commandPool_, 1, &uploadCommandBuffer);
+            uploadCommandBuffer = VK_NULL_HANDLE;
+        }
+        if (stagingBuffer != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(device_, stagingBuffer, nullptr);
+            stagingBuffer = VK_NULL_HANDLE;
+        }
+        if (stagingMemory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device_, stagingMemory, nullptr);
+            stagingMemory = VK_NULL_HANDLE;
+        }
+        if (nextVertexBuffer != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(device_, nextVertexBuffer, nullptr);
+            nextVertexBuffer = VK_NULL_HANDLE;
+        }
+        if (nextVertexMemory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device_, nextVertexMemory, nullptr);
+            nextVertexMemory = VK_NULL_HANDLE;
+        }
+        if (nextIndexBuffer != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(device_, nextIndexBuffer, nullptr);
+            nextIndexBuffer = VK_NULL_HANDLE;
+        }
+        if (nextIndexMemory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device_, nextIndexMemory, nullptr);
+            nextIndexMemory = VK_NULL_HANDLE;
+        }
+    };
+
+    const auto create_buffer = [this](
+        VkDeviceSize size,
+        VkBufferUsageFlags usage,
+        VkMemoryPropertyFlags required,
+        VkMemoryPropertyFlags preferred,
+        VkBuffer& buffer,
+        VkDeviceMemory& memory) -> bool
+    {
+        VkBufferCreateInfo bufferInfo{};
+        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+        bufferInfo.size = size;
+        bufferInfo.usage = usage;
+        bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+        VkResult result = vkCreateBuffer(
+            device_, &bufferInfo, nullptr, &buffer);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "vkCreateBuffer for static mesh failed with VkResult "
+                      << result << '\n';
+            return false;
+        }
+
+        VkMemoryRequirements requirements{};
+        vkGetBufferMemoryRequirements(device_, buffer, &requirements);
+
+        std::uint32_t memoryTypeIndex = 0;
+        if (!find_memory_type(
+                requirements.memoryTypeBits, required, preferred,
+                memoryTypeIndex))
+        {
+            std::cerr << "No compatible Vulkan memory type for static mesh.\n";
+            vkDestroyBuffer(device_, buffer, nullptr);
+            buffer = VK_NULL_HANDLE;
+            return false;
+        }
+
+        VkMemoryAllocateInfo allocationInfo{};
+        allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocationInfo.allocationSize = requirements.size;
+        allocationInfo.memoryTypeIndex = memoryTypeIndex;
+
+        result = vkAllocateMemory(
+            device_, &allocationInfo, nullptr, &memory);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Allocating static mesh memory failed with VkResult "
+                      << result << '\n';
+            vkDestroyBuffer(device_, buffer, nullptr);
+            buffer = VK_NULL_HANDLE;
+            return false;
+        }
+
+        result = vkBindBufferMemory(device_, buffer, memory, 0);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Binding static mesh memory failed with VkResult "
+                      << result << '\n';
+            vkDestroyBuffer(device_, buffer, nullptr);
+            vkFreeMemory(device_, memory, nullptr);
+            buffer = VK_NULL_HANDLE;
+            memory = VK_NULL_HANDLE;
+            return false;
+        }
+        return true;
+    };
+
+    if (!create_buffer(
+            stagingBytes,
+            VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+            stagingBuffer,
+            stagingMemory))
+    {
+        destroy_upload_resources();
+        return false;
+    }
+
+    VkMemoryRequirements stagingRequirements{};
+    vkGetBufferMemoryRequirements(device_, stagingBuffer, &stagingRequirements);
+    std::uint32_t stagingMemoryType = 0;
+    if (!find_memory_type(
+            stagingRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+            stagingMemoryType))
+    {
+        std::cerr << "No host-visible memory for the static mesh staging buffer.\n";
+        destroy_upload_resources();
+        return false;
+    }
+
+    void* mapped = nullptr;
+    VkResult result = vkMapMemory(
+        device_, stagingMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
+    if (result != VK_SUCCESS || mapped == nullptr)
+    {
+        std::cerr << "Mapping static mesh staging memory failed with VkResult "
+                  << result << '\n';
+        destroy_upload_resources();
+        return false;
+    }
+
+    auto* stagingBytesData = static_cast<std::byte*>(mapped);
+    std::memcpy(
+        stagingBytesData,
+        mesh.vertices.data(),
+        static_cast<std::size_t>(vertexBytes));
+    std::memcpy(
+        stagingBytesData + vertexBytes,
+        mesh.indices.data(),
+        static_cast<std::size_t>(indexBytes));
+
+    VkPhysicalDeviceMemoryProperties memoryProperties{};
+    vkGetPhysicalDeviceMemoryProperties(physicalDevice_, &memoryProperties);
+    const bool stagingCoherent =
+        (memoryProperties.memoryTypes[stagingMemoryType].propertyFlags &
+         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+    if (!stagingCoherent)
+    {
+        VkMappedMemoryRange range{};
+        range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        range.memory = stagingMemory;
+        range.offset = 0;
+        range.size = VK_WHOLE_SIZE;
+        result = vkFlushMappedMemoryRanges(device_, 1, &range);
+    }
+    vkUnmapMemory(device_, stagingMemory);
+    if (!stagingCoherent && result != VK_SUCCESS)
+    {
+        std::cerr << "Flushing static mesh staging memory failed with VkResult "
+                  << result << '\n';
+        destroy_upload_resources();
+        return false;
+    }
+
+    if (!create_buffer(
+            vertexBytes,
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            nextVertexBuffer,
+            nextVertexMemory) ||
+        !create_buffer(
+            indexBytes,
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            nextIndexBuffer,
+            nextIndexMemory))
+    {
+        destroy_upload_resources();
+        return false;
+    }
+
+    VkCommandBufferAllocateInfo commandAllocation{};
+    commandAllocation.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    commandAllocation.commandPool = commandPool_;
+    commandAllocation.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    commandAllocation.commandBufferCount = 1;
+    result = vkAllocateCommandBuffers(
+        device_, &commandAllocation, &uploadCommandBuffer);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Allocating static mesh upload command buffer failed with VkResult "
+                  << result << '\n';
+        destroy_upload_resources();
+        return false;
+    }
+
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    result = vkBeginCommandBuffer(uploadCommandBuffer, &beginInfo);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Beginning static mesh upload command buffer failed with VkResult "
+                  << result << '\n';
+        destroy_upload_resources();
+        return false;
+    }
+
+    VkBufferCopy vertexCopy{};
+    vertexCopy.srcOffset = 0;
+    vertexCopy.dstOffset = 0;
+    vertexCopy.size = vertexBytes;
+    vkCmdCopyBuffer(
+        uploadCommandBuffer, stagingBuffer, nextVertexBuffer, 1, &vertexCopy);
+
+    VkBufferCopy indexCopy{};
+    indexCopy.srcOffset = vertexBytes;
+    indexCopy.dstOffset = 0;
+    indexCopy.size = indexBytes;
+    vkCmdCopyBuffer(
+        uploadCommandBuffer, stagingBuffer, nextIndexBuffer, 1, &indexCopy);
+
+    result = vkEndCommandBuffer(uploadCommandBuffer);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Ending static mesh upload command buffer failed with VkResult "
+                  << result << '\n';
+        destroy_upload_resources();
+        return false;
+    }
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &uploadCommandBuffer;
+    result = vkQueueSubmit(graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+    if (result == VK_SUCCESS)
+    {
+        result = vkQueueWaitIdle(graphicsQueue_);
+    }
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Uploading static mesh to the GPU failed with VkResult "
+                  << result << '\n';
+        static_cast<void>(vkDeviceWaitIdle(device_));
+        destroy_upload_resources();
+        return false;
+    }
+
+    vkFreeCommandBuffers(device_, commandPool_, 1, &uploadCommandBuffer);
+    uploadCommandBuffer = VK_NULL_HANDLE;
+    vkDestroyBuffer(device_, stagingBuffer, nullptr);
+    stagingBuffer = VK_NULL_HANDLE;
+    vkFreeMemory(device_, stagingMemory, nullptr);
+    stagingMemory = VK_NULL_HANDLE;
+
+    const VkResult idleResult = vkDeviceWaitIdle(device_);
+    if (idleResult != VK_SUCCESS)
+    {
+        std::cerr << "Waiting for the Vulkan device before replacing the mesh failed "
+                  << "with VkResult " << idleResult << '\n';
+        destroy_upload_resources();
+        return false;
+    }
+
+    cleanup_static_mesh();
+    meshVertexBuffer_ = nextVertexBuffer;
+    meshVertexMemory_ = nextVertexMemory;
+    meshIndexBuffer_ = nextIndexBuffer;
+    meshIndexMemory_ = nextIndexMemory;
+    meshIndexCount_ = static_cast<std::uint32_t>(mesh.indices.size());
+    staticMeshLoaded_ = true;
+
+    nextVertexBuffer = VK_NULL_HANDLE;
+    nextVertexMemory = VK_NULL_HANDLE;
+    nextIndexBuffer = VK_NULL_HANDLE;
+    nextIndexMemory = VK_NULL_HANDLE;
+
+    std::cout << "Uploaded static glTF mesh: "
+              << mesh.vertices.size() << " vertices, "
+              << mesh.indices.size() / 3U << " triangles.\n";
+    destroy_upload_resources();
+    return true;
+}
+
 bool VulkanRenderer::create_framebuffers()
 {
     if (depthImageViews_.size() != swapchainImageViews_.size())
@@ -1718,16 +2284,44 @@ bool VulkanRenderer::record_command_buffer(
     };
 
     draw_range(identityModel, 0, birdFirstVertex_);
-    draw_range(birdModelMatrix_, birdFirstVertex_, birdBodyVertexCount_);
-    draw_range(
-        leftWingModelMatrix_, leftWingFirstVertex_, leftWingVertexCount_);
-    draw_range(
-        rightWingModelMatrix_, rightWingFirstVertex_, rightWingVertexCount_);
-    draw_range(
-        birdModelMatrix_, birdTailFirstVertex_, birdTailVertexCount_);
+    if (staticMeshLoaded_)
+    {
+        vkCmdBindPipeline(
+            commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, meshPipeline_);
+
+        const VkDeviceSize meshOffset = 0;
+        vkCmdBindVertexBuffers(
+            commandBuffer, 0, 1, &meshVertexBuffer_, &meshOffset);
+        vkCmdBindIndexBuffer(
+            commandBuffer, meshIndexBuffer_, 0, VK_INDEX_TYPE_UINT32);
+
+        std::copy(
+            meshModelMatrix_.begin(), meshModelMatrix_.end(),
+            sceneConstants.begin() + 16);
+        vkCmdPushConstants(
+            commandBuffer,
+            graphicsPipelineLayout_,
+            VK_SHADER_STAGE_VERTEX_BIT,
+            0,
+            static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
+            sceneConstants.data());
+        vkCmdDrawIndexed(commandBuffer, meshIndexCount_, 1, 0, 0, 0);
+    }
+    else
+    {
+        draw_range(birdModelMatrix_, birdFirstVertex_, birdBodyVertexCount_);
+        draw_range(
+            leftWingModelMatrix_, leftWingFirstVertex_, leftWingVertexCount_);
+        draw_range(
+            rightWingModelMatrix_, rightWingFirstVertex_, rightWingVertexCount_);
+        draw_range(
+            birdModelMatrix_, birdTailFirstVertex_, birdTailVertexCount_);
+    }
 
     if (forceVertexCounts_[currentFrame_] > 0)
     {
+        vkCmdBindPipeline(
+            commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline_);
         const VkDeviceSize forceVertexOffset = 0;
         vkCmdBindVertexBuffers(
             commandBuffer,
@@ -1927,6 +2521,7 @@ bool VulkanRenderer::recreate_swapchain()
         create_depth_resources() &&
         create_render_pass() &&
         create_graphics_pipeline() &&
+        create_mesh_pipeline() &&
         create_framebuffers() &&
         create_render_finished_semaphores();
 
@@ -1944,6 +2539,11 @@ void VulkanRenderer::cleanup_graphics_pipeline() noexcept
         return;
     }
 
+    if (meshPipeline_ != VK_NULL_HANDLE)
+    {
+        vkDestroyPipeline(device_, meshPipeline_, nullptr);
+        meshPipeline_ = VK_NULL_HANDLE;
+    }
     if (graphicsPipeline_ != VK_NULL_HANDLE)
     {
         vkDestroyPipeline(device_, graphicsPipeline_, nullptr);
@@ -1954,6 +2554,38 @@ void VulkanRenderer::cleanup_graphics_pipeline() noexcept
         vkDestroyPipelineLayout(device_, graphicsPipelineLayout_, nullptr);
         graphicsPipelineLayout_ = VK_NULL_HANDLE;
     }
+}
+
+
+void VulkanRenderer::cleanup_static_mesh() noexcept
+{
+    if (device_ == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    if (meshVertexBuffer_ != VK_NULL_HANDLE)
+    {
+        vkDestroyBuffer(device_, meshVertexBuffer_, nullptr);
+        meshVertexBuffer_ = VK_NULL_HANDLE;
+    }
+    if (meshVertexMemory_ != VK_NULL_HANDLE)
+    {
+        vkFreeMemory(device_, meshVertexMemory_, nullptr);
+        meshVertexMemory_ = VK_NULL_HANDLE;
+    }
+    if (meshIndexBuffer_ != VK_NULL_HANDLE)
+    {
+        vkDestroyBuffer(device_, meshIndexBuffer_, nullptr);
+        meshIndexBuffer_ = VK_NULL_HANDLE;
+    }
+    if (meshIndexMemory_ != VK_NULL_HANDLE)
+    {
+        vkFreeMemory(device_, meshIndexMemory_, nullptr);
+        meshIndexMemory_ = VK_NULL_HANDLE;
+    }
+    meshIndexCount_ = 0;
+    staticMeshLoaded_ = false;
 }
 
 void VulkanRenderer::cleanup_force_vertex_buffers() noexcept
@@ -2235,6 +2867,12 @@ void VulkanRenderer::set_bird_state(
     }
 
     birdModelMatrix_ = nextModel;
+    meshModelMatrix_ = nextModel;
+    constexpr float inverseDebugBirdScale = 1.0F / 0.14F;
+    for (std::size_t index = 0; index < 12; ++index)
+    {
+        meshModelMatrix_[index] *= inverseDebugBirdScale;
+    }
     const float flapAngle = renderer::wing_flap_angle(
         wingbeat_phase_rad, wingbeat_amount);
     leftWingModelMatrix_ = renderer::make_wing_model_matrix(
@@ -2316,6 +2954,7 @@ void VulkanRenderer::cleanup() noexcept
             commandPool_ = VK_NULL_HANDLE;
         }
 
+        cleanup_static_mesh();
         cleanup_debug_geometry();
         cleanup_swapchain();
         vkDestroyDevice(device_, nullptr);
