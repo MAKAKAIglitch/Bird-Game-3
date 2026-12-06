@@ -282,7 +282,7 @@ int test_animation_clip_import_and_sampling()
     const bg3::assets::GltfAssetResult inspected =
         bg3::assets::inspect_gltf_asset(fixture);
     if (!inspected.success || inspected.report.animations != 1 ||
-        inspected.report.animation_channels != 3)
+        inspected.report.animation_channels != 4)
     {
         std::cerr << "Animation inspection error: " << inspected.error << '\n';
         return fail("animation clip or channel inventory is incorrect");
@@ -297,7 +297,7 @@ int test_animation_clip_import_and_sampling()
     }
     if (imported.mesh.animations.size() != 1 ||
         imported.mesh.animations[0].name != "test_bird_motion" ||
-        imported.mesh.animations[0].channels.size() != 3 ||
+        imported.mesh.animations[0].channels.size() != 4 ||
         std::abs(imported.mesh.animations[0].duration_seconds - 1.0F) > 1.0e-5F)
     {
         return fail("animation name, duration, or channel count is incorrect");
@@ -317,8 +317,17 @@ int test_animation_clip_import_and_sampling()
         return fail("animation midpoint could not be evaluated");
     }
 
+    const auto& middle_root = middle.local_matrices[0];
     const auto& middle_local = middle.local_matrices[1];
     const auto& middle_world = middle.world_matrices[1];
+    const float half_angle_cosine = std::sqrt(0.5F);
+    if (!close(middle_root[0], half_angle_cosine) ||
+        !close(middle_root[1], half_angle_cosine) ||
+        !close(middle_root[4], -half_angle_cosine) ||
+        !close(middle_root[5], half_angle_cosine))
+    {
+        return fail("LINEAR quaternion shortest-path slerp is incorrect");
+    }
     if (!close(middle_local[12], 0.0F) ||
         !close(middle_local[13], 0.0F) ||
         !close(middle_local[14], 1.0F) ||
