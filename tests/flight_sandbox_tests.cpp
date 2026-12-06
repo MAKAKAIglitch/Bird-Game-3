@@ -1,0 +1,158 @@
+#include "simulation/flight_sandbox.hpp"
+
+#include <cmath>
+#include <iostream>
+
+namespace
+{
+bool require(bool condition, const char* message)
+{
+    if (!condition)
+    {
+        std::cerr << "Flight sandbox test failed: " << message << '\n';
+        return false;
+    }
+    return true;
+}
+
+bool near(double actual, double expected, double tolerance = 1.0e-8)
+{
+    return std::abs(actual - expected) <= tolerance;
+}
+
+bool test_controls_are_clamped_and_non_finite_input_is_rejected()
+{
+    bg3::simulation::FlightSandbox sandbox;
+
+    const bg3::simulation::FlightControl requested{
+        2.0,
+        3.0,
+        -3.0,
+        0.5
+    };
+    if (!require(sandbox.set_controls(requested), "valid controls should be accepted"))
+    {
+        return false;
+    }
+
+    const auto& controls = sandbox.controls();
+    if (!require(near(controls.wingbeat, 1.0), "wingbeat should clamp to 1") ||
+        !require(near(controls.pitch, 1.0), "pitch should clamp to 1") ||
+        !require(near(controls.roll, -1.0), "roll should clamp to -1") ||
+        !require(near(controls.yaw, 0.5), "yaw should remain in range"))
+    {
+        return false;
+    }
+
+    const bg3::simulation::FlightControl invalid{
+        0.0,
+        std::numeric_limits<double>::quiet_NaN(),
+        0.0,
+        0.0
+    };
+    return require(!sandbox.set_controls(invalid), "NaN controls should be rejected");
+}
+
+bool test_fixed_step_advances_a_finite_flight_state()
+{
+    bg3::simulation::FlightSandbox sandbox;
+    bg3::simulation::FlightControl controls{};
+    controls.wingbeat = 0.55;
+    controls.pitch = 0.05;
+    controls.roll = 0.1;
+    if (!require(sandbox.set_controls(controls), "flight controls should be accepted"))
+    {
+        return false;
+    }
+
+    std::uint32_t steps = 0;
+    for (int frame = 0; frame < 60; ++frame)
+    {
+        const auto result = sandbox.advance(1.0 / 60.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "60 Hz update should succeed"))
+        {
+            return false;
+        }
+        steps += result.steps_executed;
+    }
+
+    const auto& state = sandbox.state();
+    const auto& telemetry = sandbox.telemetry();
+    return require(steps == 120, "two 120 Hz steps should run per 60 Hz frame") &&
+           require(state.position_m.x > 0.0, "bird should move forward") &&
+           require(std::isfinite(state.position_m.z), "bird altitude should remain finite") &&
+           require(telemetry.airspeed_mps > 0.0, "aerodynamic telemetry should update");
+}
+
+bool test_fixed_step_is_independent_of_render_frame_partition()
+{
+    bg3::simulation::FlightSandbox sixty_hz;
+    bg3::simulation::FlightSandbox one_twenty_hz;
+
+    bg3::simulation::FlightControl controls{};
+    controls.wingbeat = 0.4;
+    controls.pitch = 0.08;
+    controls.yaw = -0.05;
+    if (!require(sixty_hz.set_controls(controls), "60 Hz controls should be accepted") ||
+        !require(one_twenty_hz.set_controls(controls), "120 Hz controls should be accepted"))
+    {
+        return false;
+    }
+
+    for (int frame = 0; frame < 60; ++frame)
+    {
+        sixty_hz.advance(1.0 / 60.0);
+    }
+    for (int frame = 0; frame < 120; ++frame)
+    {
+        one_twenty_hz.advance(1.0 / 120.0);
+    }
+
+    const auto& a = sixty_hz.state();
+    const auto& b = one_twenty_hz.state();
+    return require(near(a.position_m.x, b.position_m.x, 1.0e-7),
+                   "forward position should match at different render rates") &&
+           require(near(a.position_m.z, b.position_m.z, 1.0e-7),
+                   "altitude should match at different render rates") &&
+           require(near(a.orientation.pitch_rad, b.orientation.pitch_rad, 1.0e-7),
+                   "pitch should match at different render rates");
+}
+
+bool test_interpolated_state_stays_between_fixed_steps()
+{
+    bg3::simulation::FlightSandbox sandbox;
+    bg3::simulation::FlightControl controls{};
+    controls.wingbeat = 1.0;
+    if (!require(sandbox.set_controls(controls), "controls should be accepted"))
+    {
+        return false;
+    }
+
+    const double start_x = sandbox.state().position_m.x;
+    const auto result = sandbox.advance(1.5 / 120.0);
+    const auto interpolated = sandbox.interpolated_state();
+    const double end_x = sandbox.state().position_m.x;
+
+    return require(result.steps_executed == 1, "one whole fixed step should execute") &&
+           require(result.interpolation_alpha > 0.49 && result.interpolation_alpha < 0.51,
+                   "remainder should interpolate by about one half") &&
+           require(interpolated.position_m.x > start_x &&
+                   interpolated.position_m.x < end_x,
+                   "interpolated position should lie between previous and current states");
+}
+} // namespace
+
+int main()
+{
+    if (!test_controls_are_clamped_and_non_finite_input_is_rejected() ||
+        !test_fixed_step_advances_a_finite_flight_state() ||
+        !test_fixed_step_is_independent_of_render_frame_partition() ||
+        !test_interpolated_state_stays_between_fixed_steps())
+    {
+        return 1;
+    }
+
+    std::cout << "All flight sandbox tests passed.\n";
+    return 0;
+}
