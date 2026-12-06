@@ -67,6 +67,7 @@ endif()
 # The simulation library has no SDL/Vulkan dependency and can be tested alone.
 add_library(bg3_simulation STATIC
     src/simulation/aerodynamics.cpp
+    src/simulation/fixed_step_clock.cpp
 )
 target_include_directories(bg3_simulation PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -121,4 +122,15 @@ if(BG3_BUILD_TESTS)
         target_compile_options(birdgame_aerodynamics_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME birdgame_aerodynamics_tests COMMAND birdgame_aerodynamics_tests)
+
+    add_executable(birdgame_fixed_step_clock_tests
+        tests/fixed_step_clock_tests.cpp
+    )
+    target_link_libraries(birdgame_fixed_step_clock_tests PRIVATE bg3_simulation)
+    if(MSVC)
+        target_compile_options(birdgame_fixed_step_clock_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(birdgame_fixed_step_clock_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME birdgame_fixed_step_clock_tests COMMAND birdgame_fixed_step_clock_tests)
 endif()
