@@ -45,6 +45,58 @@ if(BG3_BUILD_GAME)
 
     # Vulkan is supplied by the system Vulkan SDK / loader packages.
     find_package(Vulkan REQUIRED)
+
+    # Compile GLSL shaders to SPIR-V with the SDK compiler.
+    find_program(BG3_GLSLC NAMES glslc
+        HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin")
+    find_program(BG3_GLSLANG_VALIDATOR NAMES glslangValidator
+        HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin")
+    if(NOT BG3_GLSLC AND NOT BG3_GLSLANG_VALIDATOR)
+        message(FATAL_ERROR
+            "Bird Game 3 requires glslc or glslangValidator to compile Vulkan shaders. "
+            "Install the Vulkan SDK and reconfigure.")
+    endif()
+
+    set(BG3_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+    file(MAKE_DIRECTORY "${BG3_SHADER_OUTPUT_DIR}")
+
+    set(BG3_SHADER_SOURCES
+        shaders/debug_lines.vert
+        shaders/debug_lines.frag
+    )
+    set(BG3_SHADER_BINARIES)
+    foreach(BG3_SHADER_SOURCE IN LISTS BG3_SHADER_SOURCES)
+        get_filename_component(BG3_SHADER_NAME "${BG3_SHADER_SOURCE}" NAME)
+        set(BG3_SHADER_OUTPUT "${BG3_SHADER_OUTPUT_DIR}/${BG3_SHADER_NAME}.spv")
+
+        if(BG3_GLSLC)
+            add_custom_command(
+                OUTPUT "${BG3_SHADER_OUTPUT}"
+                COMMAND "${BG3_GLSLC}" --target-env=vulkan1.0 -O
+                        -o "${BG3_SHADER_OUTPUT}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
+                DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
+                VERBATIM
+                COMMENT "Compiling ${BG3_SHADER_SOURCE} to SPIR-V"
+            )
+        else()
+            get_filename_component(BG3_SHADER_STAGE "${BG3_SHADER_SOURCE}" EXT)
+            string(SUBSTRING "${BG3_SHADER_STAGE}" 1 -1 BG3_SHADER_STAGE)
+            add_custom_command(
+                OUTPUT "${BG3_SHADER_OUTPUT}"
+                COMMAND "${BG3_GLSLANG_VALIDATOR}" -V --target-env vulkan1.0
+                        -S "${BG3_SHADER_STAGE}"
+                        -o "${BG3_SHADER_OUTPUT}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
+                DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${BG3_SHADER_SOURCE}"
+                VERBATIM
+                COMMENT "Compiling ${BG3_SHADER_SOURCE} to SPIR-V"
+            )
+        endif()
+
+        list(APPEND BG3_SHADER_BINARIES "${BG3_SHADER_OUTPUT}")
+    endforeach()
+    add_custom_target(bg3_shaders DEPENDS ${BG3_SHADER_BINARIES})
 endif()
 
 if(BG3_BUILD_GAME AND BG3_BUILD_JOLT)
@@ -102,6 +154,15 @@ if(BG3_BUILD_TOOLS)
     endif()
 endif()
 
+# Portable camera math is independent of the Vulkan renderer.
+add_library(bg3_camera STATIC
+    src/renderer/debug_camera.cpp
+)
+target_include_directories(bg3_camera PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_compile_features(bg3_camera PUBLIC cxx_std_20)
+
 # The simulation library has no SDL/Vulkan dependency and can be tested alone.
 add_library(bg3_simulation STATIC
     src/simulation/aerodynamics.cpp
@@ -118,8 +179,14 @@ if(BG3_BUILD_GAME)
         src/platform/cpu_features.cpp
         src/renderer/vulkan_renderer.cpp
     )
+    add_dependencies(birdgame bg3_shaders)
     target_compile_features(birdgame PRIVATE cxx_std_20)
-    target_link_libraries(birdgame PRIVATE bg3_simulation SDL3::SDL3 Vulkan::Vulkan)
+    target_compile_definitions(birdgame PRIVATE
+        BG3_SHADER_DIR="${BG3_SHADER_OUTPUT_DIR}"
+    )
+    target_link_libraries(birdgame PRIVATE
+        bg3_simulation bg3_camera SDL3::SDL3 Vulkan::Vulkan
+    )
 
     if(BG3_BUILD_JOLT)
         target_link_libraries(birdgame PRIVATE Jolt)
@@ -149,6 +216,17 @@ if(BG3_BUILD_TESTS)
     if(BG3_BUILD_GAME)
         add_test(NAME birdgame_self_test COMMAND birdgame --self-test)
     endif()
+
+    add_executable(birdgame_camera_tests
+        tests/debug_camera_tests.cpp
+    )
+    target_link_libraries(birdgame_camera_tests PRIVATE bg3_camera)
+    if(MSVC)
+        target_compile_options(birdgame_camera_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(birdgame_camera_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME birdgame_camera_tests COMMAND birdgame_camera_tests)
 
     add_executable(birdgame_aerodynamics_tests
         tests/aerodynamics_tests.cpp
