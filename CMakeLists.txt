@@ -47,11 +47,11 @@ if(BG3_BUILD_GAME AND BG3_BUILD_JOLT)
     set(JPH_USE_MTL OFF CACHE BOOL "" FORCE)
     set(JPH_USE_WGPU OFF CACHE BOOL "" FORCE)
     set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
-    set(USE_SSE4_1 \${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
-    set(USE_SSE4_2 \${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
-    set(USE_AVX \${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
-    set(USE_AVX2 \${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
-    set(USE_FMADD \${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
+    set(USE_SSE4_1 ${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
+    set(USE_SSE4_2 ${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
+    set(USE_AVX ${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
+    set(USE_AVX2 ${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
+    set(USE_FMADD ${BG3_JOLT_AVX2} CACHE BOOL "" FORCE)
     set(USE_AVX512 OFF CACHE BOOL "" FORCE)
 
     FetchContent_Declare(
@@ -69,7 +69,7 @@ add_library(bg3_simulation STATIC
     src/simulation/aerodynamics.cpp
 )
 target_include_directories(bg3_simulation PUBLIC
-    \${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 target_compile_features(bg3_simulation PUBLIC cxx_std_20)
 
