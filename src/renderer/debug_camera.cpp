@@ -113,6 +113,19 @@ void DebugCamera::move(const CameraMovement& movement, float delta_time_s) noexc
     position_.z += offset.z;
 }
 
+void DebugCamera::translate(const Vec3f& offset) noexcept
+{
+    if (!std::isfinite(offset.x) || !std::isfinite(offset.y) ||
+        !std::isfinite(offset.z))
+    {
+        return;
+    }
+
+    position_.x += offset.x;
+    position_.y += offset.y;
+    position_.z += offset.z;
+}
+
 std::array<float, 16> DebugCamera::view_projection(float aspect_ratio) const noexcept
 {
     const float safe_aspect = std::isfinite(aspect_ratio) && aspect_ratio > 1.0e-5F
