@@ -55,7 +55,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Import TRS animation clips and sample STEP, LINEAR, and CUBICSPLINE channels into local/world node poses, with looping and quaternion interpolation.
 - [x] Add four-influence GPU vertex skinning with per-primitive dynamic storage-buffer palettes and connect sampled joint poses to the Vulkan renderer (platform/GPU runtime validation pending).
 - [x] Phase-lock the first one-cycle wingbeat clip to the fixed-step flight simulation and blend TRS poses back to bind pose with a smoothed visual envelope.
-- [ ] Add semantic clip selection and blending for idle, glide, stall, takeoff, landing, and ground movement.
+- [x] Add telemetry-driven IDLE/FLAP/GLIDE/STALL state selection with hysteresis.
+- [ ] Add semantic clip lookup and cross-fading for idle, glide, stall, takeoff, landing, and ground movement.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and a wing-flap clip.
