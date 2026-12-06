@@ -39,16 +39,28 @@ public:
 private:
     static constexpr std::uint32_t kFramesInFlight = 2;
 
+    struct GpuMeshTexture
+    {
+        VkImage image = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+        VkSampler sampler = VK_NULL_HANDLE;
+        bool valid = false;
+    };
+
     bool create_instance();
     bool create_surface();
     bool select_physical_device();
     bool create_logical_device();
+    bool create_mesh_descriptor_set_layout();
     bool create_swapchain();
     bool create_image_views();
     bool create_depth_resources();
     bool create_render_pass();
     bool create_graphics_pipeline();
     bool create_mesh_pipeline();
+    bool upload_mesh_texture(const assets::GltfMeshTexture& source, VkFormat format, GpuMeshTexture& destination);
+    bool create_mesh_material_descriptors(const assets::GltfMeshData& mesh, const std::vector<GpuMeshTexture>& base_color_textures, const std::vector<GpuMeshTexture>& metallic_roughness_textures, VkDescriptorPool& descriptor_pool, std::vector<VkDescriptorSet>& descriptor_sets);
     bool create_debug_vertex_buffer();
     bool create_force_vertex_buffers();
     bool update_force_vertex_buffer(std::uint32_t frame_index);
@@ -68,6 +80,7 @@ private:
 
     void cleanup_graphics_pipeline() noexcept;
     void cleanup_static_mesh() noexcept;
+    void cleanup_gpu_mesh_texture(GpuMeshTexture& texture) noexcept;
     void cleanup_debug_geometry() noexcept;
     void cleanup_force_vertex_buffers() noexcept;
     void cleanup_depth_resources() noexcept;
@@ -99,6 +112,7 @@ private:
     VkPipelineLayout graphicsPipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline graphicsPipeline_ = VK_NULL_HANDLE;
     VkPipeline meshPipeline_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout meshDescriptorSetLayout_ = VK_NULL_HANDLE;
     VkBuffer debugVertexBuffer_ = VK_NULL_HANDLE;
     VkDeviceMemory debugVertexMemory_ = VK_NULL_HANDLE;
     VkBuffer meshVertexBuffer_ = VK_NULL_HANDLE;
@@ -107,6 +121,11 @@ private:
     VkDeviceMemory meshIndexMemory_ = VK_NULL_HANDLE;
     std::uint32_t meshIndexCount_ = 0;
     bool staticMeshLoaded_ = false;
+    VkDescriptorPool meshDescriptorPool_ = VK_NULL_HANDLE;
+    std::vector<VkDescriptorSet> meshMaterialDescriptorSets_;
+    std::vector<GpuMeshTexture> meshBaseColorTextures_;
+    std::vector<GpuMeshTexture> meshMetallicRoughnessTextures_;
+    std::vector<assets::GltfMeshPrimitive> meshPrimitives_;
     std::uint32_t debugVertexCount_ = 0;
     std::array<VkBuffer, kFramesInFlight> forceVertexBuffers_{};
     std::array<VkDeviceMemory, kFramesInFlight> forceVertexMemories_{};
