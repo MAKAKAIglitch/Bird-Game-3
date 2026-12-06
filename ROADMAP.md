@@ -63,11 +63,12 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Discover semantic glTF clips by conventional names and cross-fade IDLE, FLAP, GLIDE, and STALL poses; missing clips fall back to bind pose.
 - [x] Add idle, glide, and stall loop clips plus one-shot takeoff and landing clips to the bundled pigeon.
 - [x] Connect takeoff and landing clip selection to physical ground-state events and return to normal flight/idle animations after the one-shot clips finish.
-- [x] Add a looped `ground_walk_loop` pose clip for the current prototype rig.
+- [x] Add a looped `ground_walk_loop` pose clip with alternating left/right leg swings.
+- [x] Extend the pigeon to a seven-joint skin with two leg bones, weighted foot geometry, and bind-pose matrices.
 - [ ] Add leg joints and a real alternating step gait; add terrain-aware contact geometry.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
-- [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and seven semantic flight/ground clips.
+- [x] Add an original CC0 low-poly pigeon prototype with four material groups, a seven-joint rig with skinned feet, and seven semantic flight/ground clips.
 - [ ] Replace the prototype with a detailed pigeon model and refine its feather/wing geometry using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
 - [ ] Add LODs and a performance budget for feathers.
