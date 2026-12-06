@@ -83,6 +83,8 @@ void print_mesh_report(const bg3::assets::GltfMeshData& mesh)
               << "Triangles: " << mesh.indices.size() / 3U << '\n'
               << "Primitives: " << mesh.primitives.size() << '\n'
               << "Materials: " << (mesh.materials.empty() ? 0U : mesh.materials.size() - 1U) << '\n'
+              << "Rig nodes: " << mesh.rig_nodes.size() << '\n'
+              << "Skins: " << mesh.skins.size() << '\n'
               << "glTF textures: " << mesh.textures.size() << '\n'
               << "Decoded textures: " << std::count_if(
                      mesh.textures.begin(), mesh.textures.end(),
@@ -92,8 +94,9 @@ void print_mesh_report(const bg3::assets::GltfMeshData& mesh)
               << "  X: " << minimum[0] << " .. " << maximum[0] << '\n'
               << "  Y: " << minimum[1] << " .. " << maximum[1] << '\n'
               << "  Z: " << minimum[2] << " .. " << maximum[2] << '\n'
-              << "Note: CPU mesh/material import is complete; Vulkan GPU upload is "
-                 "performed by the game. Skinning and animation are not included.\n";
+              << "Note: CPU import preserves rig nodes, skin joints, inverse bind "
+                 "matrices, and four vertex influences. GPU skinning and animation "
+                 "playback are not implemented yet.\n";
 }
 } // namespace
 
