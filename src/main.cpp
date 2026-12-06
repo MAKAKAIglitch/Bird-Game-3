@@ -24,7 +24,7 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.18.0";
+constexpr std::string_view kVersion = "0.19.0";
 
 void print_cpu_features()
 {
@@ -297,15 +297,25 @@ int run_application(const std::filesystem::path* model_path)
                     bg3::simulation::FlightControl controls{};
                     controls.wingbeat =
                         static_cast<double>(keyboard[SDL_SCANCODE_SPACE]);
-                    controls.pitch =
+                    const double forward_input =
                         static_cast<double>(keyboard[SDL_SCANCODE_UP]) -
                         static_cast<double>(keyboard[SDL_SCANCODE_DOWN]);
-                    controls.roll =
+                    const double steering_input =
                         static_cast<double>(keyboard[SDL_SCANCODE_RIGHT]) -
                         static_cast<double>(keyboard[SDL_SCANCODE_LEFT]);
-                    controls.yaw =
-                        static_cast<double>(keyboard[SDL_SCANCODE_E]) -
-                        static_cast<double>(keyboard[SDL_SCANCODE_Q]);
+                    if (flight.state().grounded)
+                    {
+                        controls.ground_throttle = forward_input;
+                        controls.ground_steer = steering_input;
+                    }
+                    else
+                    {
+                        controls.pitch = forward_input;
+                        controls.roll = steering_input;
+                        controls.yaw =
+                            static_cast<double>(keyboard[SDL_SCANCODE_E]) -
+                            static_cast<double>(keyboard[SDL_SCANCODE_Q]);
+                    }
 
                     if (!flight.set_controls(controls))
                     {
