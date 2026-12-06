@@ -73,8 +73,10 @@ bool test_invalid_inputs_are_rejected()
         {0.0, -0.1, 0.0}, 0.0, 0.1);
     const auto invalid_side = bg3::animation::solve_two_bone_leg_ik(
         {0.0, -0.1, 0.0}, 0.1, 0.1, 0);
+    const auto degenerate_segments = bg3::animation::solve_two_bone_leg_ik(
+        {0.0, -1.0e-8, 0.0}, 1.0e-8, 1.0e-8);
     return require(!nan_target.success && !zero_length.success &&
-                   !invalid_side.success,
+                   !invalid_side.success && !degenerate_segments.success,
                    "non-finite inputs, zero segments, and invalid bend sides must fail");
 }
 } // namespace
