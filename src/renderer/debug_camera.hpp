@@ -34,9 +34,9 @@ public:
     [[nodiscard]] float pitch_rad() const noexcept;
 
 private:
-    Vec3f position_{3.0F, -5.0F, 5.0F};
-    float yaw_rad_ = 2.15879893F;
-    float pitch_rad_ = -0.39479112F;
+    Vec3f position_{1.5F, -2.5F, 4.0F};
+    float yaw_rad_ = 2.11121583F;
+    float pitch_rad_ = -0.33029735F;
     float movement_speed_mps_ = 9.0F;
 };
 } // namespace bg3::renderer
