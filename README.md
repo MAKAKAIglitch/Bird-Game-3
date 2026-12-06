@@ -28,7 +28,7 @@ The repository currently contains:
 - Swapchain, image views, render pass, framebuffers, command buffers, and frame synchronization.
 - A Vulkan debug-line graphics pipeline with a ground grid, world axes, and a wireframe bird placeholder.
 - A free-fly debug camera with WASD, vertical movement, boost, and right-mouse look controls.
-- GLSL-to-SPIR-V shader compilation through glslc or glslangValidator.
+- GLSL-to-SPIR-V shader compilation through glslangValidator.
 - Swapchain recreation that rebuilds format-dependent graphics pipeline resources.
 - A pinned Jolt Physics dependency for future rigid-body and collision integration.
 - Runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
@@ -70,7 +70,7 @@ Dependencies are fetched at configure time from their official upstream reposito
 
 - CMake 3.24 or newer.
 - C++20 compiler: MSVC 2022+, GCC 12+, or Clang 16+.
-- Vulkan SDK or development packages, including headers, loader, and either glslc or glslangValidator, for the game executable.
+- Vulkan SDK or development packages, including headers, loader, and either glslangValidator, for the game executable.
 - Git (CMake FetchContent downloads SDL3 and Jolt for the game target, and cgltf for the asset tools).
 
 Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Model contribution requirements: [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
