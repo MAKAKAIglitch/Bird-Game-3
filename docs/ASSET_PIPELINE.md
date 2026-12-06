@@ -6,7 +6,7 @@ The initial asset pipeline uses **glTF 2.0**:
 
 - Prefer .glb for sharing a self-contained model with embedded buffers and images.
 - .gltf is also supported when its referenced files are stored beside the model or in subfolders.
-- The model inspector parses mesh primitives, vertex attributes, materials, textures, image references, nodes, skins, joints, and animation channels.
+- The model inspector parses mesh primitives, vertex attributes, materials, textures, image references, nodes, skins, joints, and animation channels. A first CPU runtime importer also flattens the active scene's triangle lists, strips, and fans, bakes node transforms, converts glTF Y-up coordinates to game Z-up, and generates normals when they are absent.
 - The inspector validates buffer data and the glTF document structure. It reports required glTF extensions that the game runtime does not decode yet. It does not decode image pixels, render the model, judge topology quality, or prove that the asset is legally reusable.
 
 The parser is cgltf 1.15 (MIT), pinned in CMake. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
@@ -61,7 +61,7 @@ For the first player bird, the asset pipeline will standardize the bird's forwar
 
 The asset inspector never executes model content. It restricts external buffer and image URIs to local files inside the model's directory, resolves symlinks before accepting them, rejects remote URLs and path traversal, and applies conservative file-size limits. Embedded data is bounded by the model-file size limit.
 
-Image payloads are inventoried but not decoded yet. The future runtime importer must preserve the same resource-path restrictions when it loads textures.
+Image payloads are inventoried but not decoded yet. The runtime geometry loader validates external buffer paths against the model directory; texture loading must use the same restriction when implemented.
 
 ## Licensing and provenance
 
