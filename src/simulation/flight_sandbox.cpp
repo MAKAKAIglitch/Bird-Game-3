@@ -121,6 +121,20 @@ double FlightSandbox::wingbeat_phase_rad() const noexcept
     return wingbeat_phase_rad_;
 }
 
+double FlightSandbox::interpolated_wingbeat_phase_rad() const noexcept
+{
+    if (controls_.wingbeat <= 0.0)
+    {
+        return wingbeat_phase_rad_;
+    }
+
+    constexpr double kWingbeatFrequencyHz = 6.0;
+    constexpr double kTwoPi = 6.28318530717958647692;
+    const double render_remainder =
+        clock_.accumulated_time_s() * kTwoPi * kWingbeatFrequencyHz;
+    return std::remainder(wingbeat_phase_rad_ + render_remainder, kTwoPi);
+}
+
 bool FlightSandbox::step_callback(void* user_data, double fixed_delta_time_s) noexcept
 {
     if (user_data == nullptr)
