@@ -256,4 +256,11 @@ GltfSkinningPaletteResult build_gltf_skinning_palette(
     const GltfMeshData& mesh,
     std::size_t primitive_index,
     const GltfAnimationPoseResult& pose);
+
+// Reuses a bind pose already composed for the current model/frame.
+GltfSkinningPaletteResult build_gltf_skinning_palette(
+    const GltfMeshData& mesh,
+    std::size_t primitive_index,
+    const GltfAnimationPoseResult& pose,
+    const GltfAnimationPoseResult& bind_pose);
 } // namespace bg3::assets
