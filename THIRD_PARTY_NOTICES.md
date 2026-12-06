@@ -43,3 +43,11 @@ The game build requires the Khronos `glslangValidator` executable to compile pro
 - Repository status checked: public, not archived; approximately 3.6k GitHub stars and 1k forks at review time.
 - License: the upstream `LICENSE.txt` contains multiple component notices, including BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, GPL-3 with the Bison exception, and additional preprocessor notices. Check the exact package/SDK notices used on your system.
 - The compiler version is supplied by the system package or SDK and is not pinned by this project.
+
+## Optional Vulkan validation layer
+
+Debug builds can use `VK_LAYER_KHRONOS_validation` through the installed Vulkan loader. The layer is not fetched, linked, or redistributed by Bird Game 3; it must be provided by the system Vulkan SDK or distribution package.
+
+- Upstream: https://github.com/KhronosGroup/Vulkan-ValidationLayers
+- License: Khronos Apache-style open-source license with component notices; consult the upstream `LICENSE.txt` and the exact installed SDK/package notices.
+- The application enables the layer only in Debug builds when the layer and `VK_EXT_debug_utils` are both available. Missing support produces a warning and does not prevent normal startup.
