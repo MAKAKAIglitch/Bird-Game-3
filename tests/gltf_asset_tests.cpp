@@ -6,6 +6,7 @@
 #include <vector>
 #include <iostream>
 #include <string_view>
+#include <limits>
 
 #ifndef BG3_TEST_ASSET_DIR
 #error BG3_TEST_ASSET_DIR must point to tests/assets
