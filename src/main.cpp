@@ -76,14 +76,15 @@ bool update_model_skinning(
         return false;
     }
 
-    bg3::assets::GltfAnimationPoseResult pose =
+    const bg3::assets::GltfAnimationPoseResult bind_pose =
         bg3::assets::build_gltf_bind_pose(model);
-    if (!pose.success)
+    if (!bind_pose.success)
     {
         std::cerr << "Could not evaluate the bird bind pose: "
-                  << pose.error << '\n';
+                  << bind_pose.error << '\n';
         return false;
     }
+    bg3::assets::GltfAnimationPoseResult pose = bind_pose;
 
     if (!model.animations.empty() &&
         model.animations[0].duration_seconds > 0.0F &&
