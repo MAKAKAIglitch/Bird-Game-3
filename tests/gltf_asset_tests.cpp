@@ -593,7 +593,10 @@ int test_prototype_pigeon_asset()
         bg3::assets::inspect_gltf_asset(fixture);
     if (!inspected.success ||
         inspected.report.meshes != 1 ||
+        inspected.report.nodes != 9 ||
+        inspected.report.primitives != 5 ||
         inspected.report.skins != 1 ||
+        inspected.report.joints != 7 ||
         inspected.report.animations != 7 ||
         inspected.report.animation_channels != 32)
     {
@@ -632,7 +635,8 @@ int test_prototype_pigeon_asset()
         return fail("prototype pigeon geometry, materials, rig, or flap clip is incomplete");
     }
 
-    if (mesh.primitives[4].index_count != 432U)
+    if (mesh.primitives[4].index_count != 432U ||
+        mesh.primitives[4].material_index != 2U)
     {
         return fail("the two skinned legs must contribute the expected low-poly geometry");
     }
