@@ -86,7 +86,7 @@ int run_application()
             bg3::simulation::FlightSandbox flight;
             renderer.set_bird_state(
                 flight.interpolated_state(),
-                flight.wingbeat_phase_rad(),
+                flight.interpolated_wingbeat_phase_rad(),
                 flight.controls().wingbeat);
 
             bool running = true;
@@ -151,7 +151,7 @@ int run_application()
                     {
                         renderer.set_bird_state(
                             flight.interpolated_state(),
-                            flight.wingbeat_phase_rad(),
+                            flight.interpolated_wingbeat_phase_rad(),
                             flight.controls().wingbeat);
                         renderer.update_camera(deltaTime);
                     }
