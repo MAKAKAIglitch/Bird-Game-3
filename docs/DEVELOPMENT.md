@@ -14,6 +14,7 @@ A dependency-free aerodynamic module and bounded fixed-step clock have separate 
   - Windows: Visual Studio 2022 (MSVC).
   - Linux: GCC 12+ or Clang 16+.
 - Vulkan SDK or system Vulkan development packages, including headers and loader, for the game executable.
+- GLSL shader compiler: glslc or glslangValidator. The LunarG Vulkan SDK includes these tools.
 
 ## Build and test only the simulation module
 
@@ -54,7 +55,7 @@ The inspector validates glTF structure and local buffer references, inventories 
 Install the build tools and Vulkan development files:
 
     sudo dnf install git cmake gcc-c++ ninja-build \
-      vulkan-headers vulkan-loader-devel \
+      vulkan-headers vulkan-loader-devel glslang \
       libX11-devel libXext-devel libXrandr-devel libXcursor-devel \
       libXi-devel libXfixes-devel libXScrnSaver-devel \
       wayland-devel wayland-protocols-devel libxkbcommon-devel \
@@ -73,11 +74,11 @@ Run the Vulkan bootstrap:
 
     ./build/birdgame
 
-It should open a window, print the selected Vulkan GPU, and continuously present the first clear-color frame. Resize the window to exercise swapchain recreation; close the window to exit.
+It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a wireframe bird placeholder. Use WASD to move, Space/Ctrl for vertical movement, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Resize the window to exercise swapchain recreation; close the window to exit.
 
 ## Windows
 
-Install Visual Studio 2022 with the Desktop development with C++ workload, CMake, Git, and the official Vulkan SDK from LunarG.
+Install Visual Studio 2022 with the Desktop development with C++ workload, CMake, Git, and the official Vulkan SDK from LunarG. The SDK's Bin directory must be available so CMake can find glslc or glslangValidator.
 
 Open a Developer PowerShell in the repository root:
 
