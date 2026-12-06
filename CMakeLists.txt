@@ -13,6 +13,7 @@ option(BG3_BUILD_TOOLS "Build command-line asset tools" ON)
 option(BG3_BUILD_TESTS "Build lightweight project self-tests" ON)
 option(BG3_BUILD_JOLT "Fetch and link Jolt Physics for the game executable" ON)
 option(BG3_JOLT_AVX2 "Build Jolt specifically for AVX2/FMA-capable CPUs" OFF)
+option(BG3_ENABLE_VULKAN_VALIDATION "Enable Vulkan validation layers in Debug builds when installed" ON)
 
 if(BG3_BUILD_TOOLS)
     # cgltf is a single-header MIT-licensed glTF 2.0 parser with no dependencies.
@@ -169,6 +170,7 @@ if(BG3_BUILD_GAME)
     target_compile_features(birdgame PRIVATE cxx_std_20)
     target_compile_definitions(birdgame PRIVATE
         BG3_SHADER_DIR="${BG3_SHADER_OUTPUT_DIR}"
+        $<$<AND:$<CONFIG:Debug>,$<BOOL:${BG3_ENABLE_VULKAN_VALIDATION}>>:BG3_ENABLE_VULKAN_VALIDATION=1>
     )
     target_link_libraries(birdgame PRIVATE
         bg3_simulation bg3_camera SDL3::SDL3 Vulkan::Vulkan
