@@ -173,8 +173,10 @@ bool apply_ground_leg_ik(
             const std::size_t node=nodes[base+joint];
             const float half=static_cast<float>(angles[joint]*0.5);
             const Quaternion delta{0.0F,std::sin(half),0.0F,std::cos(half)};
+            // IK owns these three joints while walking; do not stack its
+            // solution on top of the legacy hip-swing animation channels.
             pose.local_rotations[node]=multiply_quaternions(
-                pose.local_rotations[node],delta);
+                mesh.rig_nodes[node].rotation,delta);
         }
     }
 
