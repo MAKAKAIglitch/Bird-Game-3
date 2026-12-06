@@ -53,7 +53,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Import metallic-roughness factors, base-color and metallic-roughness PNG/JPEG maps, preserve primitive material ranges, and bind per-material Vulkan descriptors (GPU runtime verification pending).
 - [x] Import rig-node hierarchy, skin joint references, inverse bind matrices, and four JOINTS_0/WEIGHTS_0 influences on the CPU.
 - [x] Import TRS animation clips and sample STEP, LINEAR, and CUBICSPLINE channels into local/world node poses, with looping and quaternion interpolation.
-- [ ] Add GPU vertex skinning and connect sampled joint poses to the renderer; CPU skin data is not yet consumed by the renderer.
+- [x] Add four-influence GPU vertex skinning with per-primitive dynamic storage-buffer palettes and connect sampled joint poses to the Vulkan renderer (platform/GPU runtime validation pending).
+- [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [ ] Import a detailed pigeon model with materials and skeleton using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
@@ -87,4 +88,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, connect sampled animation poses and imported skin data to GPU vertex skinning, then import and rig the first detailed pigeon. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then import and rig the first detailed pigeon and connect flight states to animation blending. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
