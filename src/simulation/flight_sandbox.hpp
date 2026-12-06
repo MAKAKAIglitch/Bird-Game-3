@@ -20,6 +20,7 @@ public:
     [[nodiscard]] const FlightState& state() const noexcept;
     [[nodiscard]] const FlightControl& controls() const noexcept;
     [[nodiscard]] const AeroTelemetry& telemetry() const noexcept;
+    [[nodiscard]] FlightContactEvent contact_event() const noexcept;
     [[nodiscard]] double wingbeat_phase_rad() const noexcept;
     [[nodiscard]] double interpolated_wingbeat_phase_rad() const noexcept;
     [[nodiscard]] double interpolated_wingbeat_amount() const noexcept;
@@ -35,6 +36,7 @@ private:
     FlightState current_state_{};
     FlightControl controls_{};
     AeroTelemetry telemetry_{};
+    FlightContactEvent contact_event_ = FlightContactEvent::none;
     double wingbeat_phase_rad_ = 0.0;
     double previous_wingbeat_amount_ = 0.0;
     double wingbeat_amount_ = 0.0;
