@@ -7,7 +7,7 @@ The initial asset pipeline uses **glTF 2.0**:
 - Prefer .glb for sharing a self-contained model with embedded buffers and images.
 - .gltf is also supported when its referenced files are stored beside the model or in subfolders.
 - The model inspector parses mesh primitives, vertex attributes, materials, textures, image references, nodes, skins, joints, and animation channels.
-- The inspector validates buffer data and the glTF document structure. It does not decode image pixels, render the model, judge topology quality, or prove that the asset is legally reusable.
+- The inspector validates buffer data and the glTF document structure. It reports required glTF extensions that the game runtime does not decode yet. It does not decode image pixels, render the model, judge topology quality, or prove that the asset is legally reusable.
 
 The parser is cgltf 1.15 (MIT), pinned in CMake. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
