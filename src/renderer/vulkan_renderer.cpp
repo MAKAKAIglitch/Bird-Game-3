@@ -739,7 +739,8 @@ bool VulkanRenderer::create_render_pass()
     dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     dependency.dstStageMask =
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
-        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     dependency.dstAccessMask =
         VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
         VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
@@ -1560,6 +1561,42 @@ void VulkanRenderer::cleanup_debug_geometry() noexcept
     debugVertexCount_ = 0;
 }
 
+void VulkanRenderer::cleanup_depth_resources() noexcept
+{
+    if (device_ == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    for (VkImageView imageView : depthImageViews_)
+    {
+        if (imageView != VK_NULL_HANDLE)
+        {
+            vkDestroyImageView(device_, imageView, nullptr);
+        }
+    }
+    depthImageViews_.clear();
+
+    for (VkImage image : depthImages_)
+    {
+        if (image != VK_NULL_HANDLE)
+        {
+            vkDestroyImage(device_, image, nullptr);
+        }
+    }
+    depthImages_.clear();
+
+    for (VkDeviceMemory memory : depthImageMemories_)
+    {
+        if (memory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device_, memory, nullptr);
+        }
+    }
+    depthImageMemories_.clear();
+    depthFormat_ = VK_FORMAT_UNDEFINED;
+}
+
 void VulkanRenderer::cleanup_swapchain() noexcept
 {
     if (device_ == VK_NULL_HANDLE)
@@ -1577,6 +1614,7 @@ void VulkanRenderer::cleanup_swapchain() noexcept
     framebuffers_.clear();
 
     cleanup_graphics_pipeline();
+    cleanup_depth_resources();
 
     if (renderPass_ != VK_NULL_HANDLE)
     {
