@@ -15,14 +15,14 @@ The parser is cgltf 1.15 (MIT), pinned in CMake. See [THIRD_PARTY_NOTICES.md](..
 
 Build the tool:
 
-    cmake -S . -B build -DBG3_BUILD_TOOLS=ON
-    cmake --build build --target bg3_asset_inspector --parallel 4
+    cmake -S . -B build-assets -DBG3_BUILD_GAME=OFF -DBG3_BUILD_JOLT=OFF -DBG3_BUILD_TOOLS=ON
+    cmake --build build-assets --target bg3_asset_inspector --parallel 4
 
 Inspect a model:
 
-    ./build/bg3_asset_inspector path/to/bird.glb
+    ./build-assets/bg3_asset_inspector path/to/bird.glb
 
-On Windows, run build/Release/bg3_asset_inspector.exe path/to/bird.glb.
+On Windows, run build-assets/Release/bg3_asset_inspector.exe path/to/bird.glb.
 
 A successful inspection reports geometry, material, image, skeleton, and animation counts. Warnings are informative; they are not an automatic rejection. The asset must still be opened in Blender or a model viewer and reviewed visually.
 
