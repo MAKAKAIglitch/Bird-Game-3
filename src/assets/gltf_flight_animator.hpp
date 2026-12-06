@@ -45,7 +45,8 @@ public:
 
     // Evaluates the requested semantic state and cross-fades from the last
     // rendered pose. Flap playback is phase-locked to the flight simulation;
-    // other clips loop on elapsed time. Missing clips resolve to bind pose.
+    // idle/glide/stall clips loop, while takeoff/landing play once and hold
+    // their final pose. Missing clips resolve to bind pose.
     // Delta time is clamped to 0.1 seconds to bound transition jumps.
     [[nodiscard]] GltfAnimationPoseResult update(
         const GltfMeshData& mesh,
