@@ -104,9 +104,9 @@ void print_mesh_report(const bg3::assets::GltfMeshData& mesh)
               << "  Y: " << minimum[1] << " .. " << maximum[1] << '\n'
               << "  Z: " << minimum[2] << " .. " << maximum[2] << '\n'
               << "Note: CPU import preserves rig nodes, skin joints, inverse bind "
-                 "matrices, and four vertex influences. TRS animation clips can be "
-                 "sampled into local/world node poses; GPU skin deformation is not "
-                 "implemented yet.\n";
+                 "matrices, and four vertex influences. TRS clips can be sampled into "
+                 "local/world poses and joint palettes. This inspector does not render; "
+                 "use birdgame --model to exercise Vulkan skinning.\n";
 }
 } // namespace
 
