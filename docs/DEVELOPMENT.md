@@ -102,7 +102,7 @@ Run with another static or skinned glTF/GLB mesh:
 
     ./build/birdgame --model path/to/bird.glb
 
-It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a controllable wireframe bird placeholder. With `--model`, the imported mesh is drawn in place of the wireframe bird; skinned models discover semantic clips by name, cross-fade state changes, and synchronize the `flap_cycle` clip to the flight simulator. Flight controls: on the ground use Up/Down to taxi, Left/Right to steer, and Space for wingbeat thrust; in the air use Up/Down for pitch, Left/Right for bank, and Q/E for yaw. Camera controls: WASD to move, R/F vertically, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Press V to toggle in-scene Lift, Drag, Thrust, and Weight vectors. Resize the window to exercise swapchain recreation; close the window to exit.
+It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a controllable wireframe bird placeholder. With `--model`, the imported mesh is drawn in place of the wireframe bird; skinned models discover semantic clips by name, cross-fade state changes, and synchronize the `flap_cycle` clip to the flight simulator. Flight controls: on the ground use Up/Down to taxi, Left/Right to steer, Q/E to lower or raise the nose, and Space for wingbeat thrust; in the air use Up/Down for pitch, Left/Right for bank, and Q/E for yaw. Camera controls: WASD to move, R/F vertically, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Press V to toggle in-scene Lift, Drag, Thrust, and Weight vectors. Resize the window to exercise swapchain recreation; close the window to exit.
 
 ## Windows
 
