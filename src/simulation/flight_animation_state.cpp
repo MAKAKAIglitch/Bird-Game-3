@@ -18,7 +18,8 @@ FlightAnimationState FlightAnimationStateController::update(
     double wingbeat_amount,
     bool grounded,
     FlightContactEvent contact_event,
-    bool one_shot_finished) noexcept
+    bool one_shot_finished,
+    bool ground_moving) noexcept
 {
     const double safe_wingbeat = std::isfinite(wingbeat_amount)
         ? std::clamp(wingbeat_amount, 0.0, 1.0)
@@ -47,7 +48,9 @@ FlightAnimationState FlightAnimationStateController::update(
 
     if (grounded)
     {
-        state_ = FlightAnimationState::idle;
+        state_ = ground_moving
+            ? FlightAnimationState::walking
+            : FlightAnimationState::idle;
         return state_;
     }
 
@@ -99,6 +102,8 @@ const char* flight_animation_state_name(FlightAnimationState state) noexcept
         return "GLIDE";
     case FlightAnimationState::stalled:
         return "STALL";
+    case FlightAnimationState::walking:
+        return "WALK";
     case FlightAnimationState::takeoff:
         return "TAKEOFF";
     case FlightAnimationState::landing:
