@@ -39,6 +39,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Add an optional flat ground plane, ground-roll resistance, lift-gated takeoff, and landing contact to the flight sandbox.
 - [x] Add forward/reverse ground throttle, steering, nose-pitch control, lateral grip, and upright ground posture.
 - [x] Emit takeoff/landing contact events and trigger the matching one-shot animation clips until completion.
+- [x] Require a fresh wingbeat release after landing before another takeoff can occur.
 - [x] Extract force-vector geometry into a Vulkan-independent helper and test directions, colors, scaling, and invalid input.
 - [ ] Add a compact in-scene telemetry overlay with numeric force/airspeed readouts.
 - [ ] Capture baseline CPU timings on documented hardware.
