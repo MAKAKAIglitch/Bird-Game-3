@@ -815,7 +815,7 @@ int test_prototype_pigeon_asset()
     const auto walk_palette = bg3::assets::build_gltf_skinning_palette(
         mesh, 4U, walk_pose, bind_pose);
     if (!walk_pose.success || !walk_palette.success ||
-        walk_palette.matrices.size() != 7U ||
+        walk_palette.matrices.size() != 11U ||
         !(std::abs(walk_palette.matrices[5][2]) > 0.2F) ||
         !(std::abs(walk_palette.matrices[6][2]) > 0.2F) ||
         !(walk_palette.matrices[5][2] * walk_palette.matrices[6][2] < 0.0F))
@@ -832,7 +832,7 @@ int test_prototype_pigeon_asset()
     }
     const auto flap_palette = bg3::assets::build_gltf_skinning_palette(
         mesh, 1U, flap_pose, bind_pose);
-    if (!flap_palette.success || flap_palette.matrices.size() != 7U ||
+    if (!flap_palette.success || flap_palette.matrices.size() != 11U ||
         !(flap_palette.matrices[1][6] < -0.5F) ||
         !(flap_palette.matrices[2][6] > 0.5F))
     {
