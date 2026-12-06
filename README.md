@@ -29,6 +29,7 @@ The repository currently contains:
 - A depth-tested Vulkan debug-line pipeline with a ground grid, world axes, and a wireframe bird placeholder.
 - A free-fly debug camera with WASD, vertical movement, boost, and right-mouse look controls.
 - A fixed-step flight sandbox connected to live keyboard controls, with interpolated bird position and orientation rendered in the debug scene.
+- Procedural two-wing flapping on the debug bird, driven by a deterministic 6 Hz wingbeat phase and a root-pivot transform.
 - GLSL-to-SPIR-V shader compilation through glslangValidator.
 - Swapchain recreation that rebuilds format-dependent graphics pipeline resources.
 - Optional Vulkan validation in Debug builds when the Khronos validation layer and `VK_EXT_debug_utils` are installed.
@@ -40,9 +41,9 @@ The repository currently contains:
 - Live flight telemetry in the window title: airspeed, altitude, angle of attack, and stall state.
 - A pinned cgltf 1.15 model parser and a command-line glTF/GLB asset inspector.
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
-- Separate camera, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
+- Separate camera, debug-wing, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
 
-The current build is still an early prototype, not a complete game. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, articulated wing animation, or complete game character**. Wingbeat input currently drives the model's averaged thrust approximation; it does not animate feathers or wings. The validation-layer integration is implemented for Debug builds; the next renderer milestones are platform verification and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
+The current build is still an early prototype, not a complete game. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, articulated wing animation, or complete game character**. Wingbeat input drives the averaged thrust approximation and a procedural wireframe wing animation; it does not yet animate a detailed skeletal bird mesh or individual feathers. The validation-layer integration is implemented for Debug builds; the next renderer milestones are platform verification and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
