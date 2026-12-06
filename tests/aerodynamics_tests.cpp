@@ -142,6 +142,7 @@ int test_ground_contact_takeoff_and_landing()
     FlightParameters parameters{};
     FlightState state{};
     state.position_m.z = parameters.ground_clearance_m;
+    state.orientation.pitch_rad = 0.15;
     state.grounded = true;
 
     FlightControl control{};
