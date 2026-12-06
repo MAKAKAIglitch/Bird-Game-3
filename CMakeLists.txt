@@ -63,6 +63,7 @@ endif()
 
 add_executable(birdgame
     src/main.cpp
+    src/platform/cpu_features.cpp
     src/renderer/vulkan_renderer.cpp
 )
 
