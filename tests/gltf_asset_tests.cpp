@@ -859,6 +859,26 @@ int test_semantic_flight_animation_crossfades()
         return fail("glide cross-fade did not reach the sampled target pose");
     }
 
+    bg3::assets::GltfFlightAnimator looping_animator(clips);
+    pose = looping_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::glide,
+        0.10, 0.0, 0.0);
+    pose = looping_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::glide,
+        0.10, 0.0, 0.0);
+    for (int step = 0; step < 9; ++step)
+    {
+        pose = looping_animator.update(
+            mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::glide,
+            0.10, 0.0, 0.0);
+    }
+    const auto wrapped_glide = bg3::assets::sample_gltf_animation(
+        mesh, clips.glide, 0.10F, true);
+    if (!pose.success || !wrapped_glide.success || !same_pose(pose, wrapped_glide))
+    {
+        return fail("glide clip clock did not wrap at the animation duration");
+    }
+
     const auto flap_target = bg3::assets::sample_gltf_animation(
         mesh, clips.flap,
         static_cast<float>(mesh.animations[clips.flap].duration_seconds * 0.5F),
