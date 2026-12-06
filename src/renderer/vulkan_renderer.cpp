@@ -1,4 +1,5 @@
 #include "renderer/vulkan_renderer.hpp"
+#include "renderer/debug_wing.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -177,7 +178,15 @@ struct DebugVertex
     float color[3];
 };
 
-std::vector<DebugVertex> make_debug_vertices(std::uint32_t& birdFirstVertex)
+std::vector<DebugVertex> make_debug_vertices(
+    std::uint32_t& birdFirstVertex,
+    std::uint32_t& birdBodyVertexCount,
+    std::uint32_t& leftWingFirstVertex,
+    std::uint32_t& leftWingVertexCount,
+    std::uint32_t& rightWingFirstVertex,
+    std::uint32_t& rightWingVertexCount,
+    std::uint32_t& birdTailFirstVertex,
+    std::uint32_t& birdTailVertexCount)
 {
     std::vector<DebugVertex> vertices;
     vertices.reserve(512);
@@ -239,9 +248,14 @@ std::vector<DebugVertex> make_debug_vertices(std::uint32_t& birdFirstVertex)
              bird_r, bird_g, bird_b);
     }
 
+    birdBodyVertexCount = static_cast<std::uint32_t>(vertices.size()) -
+                          birdFirstVertex;
+
     // Both wings, with leading edges and simple flight-feather guides.
     for (const float side : {-1.0F, 1.0F})
     {
+        const std::uint32_t wingFirstVertex =
+            static_cast<std::uint32_t>(vertices.size());
         const float root_y = side * 0.16F;
         const float tip_y = side * 2.65F;
         line(0.20F, root_y, body_z + 0.10F,
@@ -271,7 +285,22 @@ std::vector<DebugVertex> make_debug_vertices(std::uint32_t& birdFirstVertex)
                  end_x, end_y, body_z + 0.05F - t * 0.12F,
                  0.30F, 0.72F, 0.90F);
         }
+
+        const std::uint32_t wingVertexCount =
+            static_cast<std::uint32_t>(vertices.size()) - wingFirstVertex;
+        if (side < 0.0F)
+        {
+            leftWingFirstVertex = wingFirstVertex;
+            leftWingVertexCount = wingVertexCount;
+        }
+        else
+        {
+            rightWingFirstVertex = wingFirstVertex;
+            rightWingVertexCount = wingVertexCount;
+        }
     }
+
+    birdTailFirstVertex = static_cast<std::uint32_t>(vertices.size());
 
     // Tail fan.
     for (int feather = -2; feather <= 2; ++feather)
@@ -293,6 +322,8 @@ std::vector<DebugVertex> make_debug_vertices(std::uint32_t& birdFirstVertex)
              0.88F, 0.62F, 0.36F);
     }
 
+    birdTailVertexCount = static_cast<std::uint32_t>(vertices.size()) -
+                          birdTailFirstVertex;
     return vertices;
 }
 } // namespace
@@ -1176,7 +1207,22 @@ bool VulkanRenderer::find_memory_type(
 bool VulkanRenderer::create_debug_vertex_buffer()
 {
     std::uint32_t birdFirstVertex = 0;
-    const std::vector<DebugVertex> vertices = make_debug_vertices(birdFirstVertex);
+    std::uint32_t birdBodyVertexCount = 0;
+    std::uint32_t leftWingFirstVertex = 0;
+    std::uint32_t leftWingVertexCount = 0;
+    std::uint32_t rightWingFirstVertex = 0;
+    std::uint32_t rightWingVertexCount = 0;
+    std::uint32_t birdTailFirstVertex = 0;
+    std::uint32_t birdTailVertexCount = 0;
+    const std::vector<DebugVertex> vertices = make_debug_vertices(
+        birdFirstVertex,
+        birdBodyVertexCount,
+        leftWingFirstVertex,
+        leftWingVertexCount,
+        rightWingFirstVertex,
+        rightWingVertexCount,
+        birdTailFirstVertex,
+        birdTailVertexCount);
     if (vertices.empty() ||
         vertices.size() > std::numeric_limits<std::uint32_t>::max())
     {
@@ -1285,8 +1331,29 @@ bool VulkanRenderer::create_debug_vertex_buffer()
         cleanup_debug_geometry();
         return false;
     }
+    const auto range_is_valid = [vertexCount = debugVertexCount_](
+        std::uint32_t first, std::uint32_t count) noexcept
+    {
+        return first <= vertexCount && count <= vertexCount - first;
+    };
+    if (!range_is_valid(birdFirstVertex, birdBodyVertexCount) ||
+        !range_is_valid(leftWingFirstVertex, leftWingVertexCount) ||
+        !range_is_valid(rightWingFirstVertex, rightWingVertexCount) ||
+        !range_is_valid(birdTailFirstVertex, birdTailVertexCount))
+    {
+        std::cerr << "Bird debug geometry contains an invalid draw range.\\n";
+        cleanup_debug_geometry();
+        return false;
+    }
+
     birdFirstVertex_ = birdFirstVertex;
-    birdVertexCount_ = debugVertexCount_ - birdFirstVertex_;
+    birdBodyVertexCount_ = birdBodyVertexCount;
+    leftWingFirstVertex_ = leftWingFirstVertex;
+    leftWingVertexCount_ = leftWingVertexCount;
+    rightWingFirstVertex_ = rightWingFirstVertex;
+    rightWingVertexCount_ = rightWingVertexCount;
+    birdTailFirstVertex_ = birdTailFirstVertex;
+    birdTailVertexCount_ = birdTailVertexCount;
     return true;
 }
 
