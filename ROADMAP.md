@@ -54,6 +54,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Import rig-node hierarchy, skin joint references, inverse bind matrices, and four JOINTS_0/WEIGHTS_0 influences on the CPU.
 - [x] Import TRS animation clips and sample STEP, LINEAR, and CUBICSPLINE channels into local/world node poses, with looping and quaternion interpolation.
 - [x] Add four-influence GPU vertex skinning with per-primitive dynamic storage-buffer palettes and connect sampled joint poses to the Vulkan renderer (platform/GPU runtime validation pending).
+- [x] Phase-lock the first one-cycle wingbeat clip to the fixed-step flight simulation and blend TRS poses back to bind pose with a smoothed visual envelope.
+- [ ] Add semantic clip selection and blending for idle, glide, stall, takeoff, landing, and ground movement.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [ ] Import a detailed pigeon model with materials and skeleton using the asset inspector.
@@ -88,4 +90,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then import and rig the first detailed pigeon and connect flight states to animation blending. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then import and rig the first detailed pigeon and add semantic animation clips for gliding, stalling, takeoff, and landing. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
