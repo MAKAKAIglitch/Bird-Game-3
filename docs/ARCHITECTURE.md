@@ -99,7 +99,7 @@ The current renderer:
 7. Submits a clear-color render pass and presents it.
 8. Recreates swapchain-dependent resources after the window size changes.
 
-There is no graphics pipeline, shader, mesh, or camera yet. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
+The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. This is debug geometry rather than a production mesh. Depth testing, validation layers, texture upload, and a real glTF runtime importer remain future work. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
 
 ## Next technical milestones
 
