@@ -137,7 +137,7 @@ bool update_model_skinning(
 
         const bg3::assets::GltfSkinningPaletteResult palette =
             bg3::assets::build_gltf_skinning_palette(
-                model, primitive_index, pose);
+                model, primitive_index, pose, bind_pose);
         if (!palette.success)
         {
             std::cerr << "Could not build the bird skinning palette: "
