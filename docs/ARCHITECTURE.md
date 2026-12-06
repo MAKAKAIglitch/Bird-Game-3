@@ -96,15 +96,14 @@ The current renderer:
 4. Selects a physical GPU with a graphics queue that supports presentation and VK_KHR_swapchain.
 5. Creates a logical device and queue.
 6. Creates a swapchain, image views, render pass, framebuffers, command buffers, semaphores, and fences.
-7. Submits a clear-color render pass and presents it.
+7. Records a clear-color render pass, binds the debug-line graphics pipeline and vertex buffer, pushes the camera view-projection matrix, and draws the scene.
 8. Recreates swapchain-dependent resources after the window size changes.
-
 The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. This is debug geometry rather than a production mesh. Depth testing, validation layers, texture upload, and a real glTF runtime importer remain future work. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
 
 ## Next technical milestones
 
-1. Add Vulkan validation-layer support for Debug builds.
-2. Add a minimal graphics pipeline, debug geometry, and a controllable camera.
+1. Add Vulkan validation-layer support for Debug builds and verify the current scene on Windows and Linux.
+2. Add depth testing and a more complete debug scene.
 3. Connect the aerodynamic simulation to a fixed-step clock and a flight controller.
 4. Add force debug visualization and a small outdoor test scene.
-5. Establish the bird asset specification and the first detailed model import path.
+5. Implement runtime glTF mesh/material upload and import the first detailed pigeon.
