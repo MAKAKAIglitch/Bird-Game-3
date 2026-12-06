@@ -5,10 +5,19 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <fstream>
 #include <iostream>
 #include <limits>
+#include <string>
 #include <string_view>
 #include <vector>
+
+#ifndef BG3_SHADER_DIR
+#define BG3_SHADER_DIR "shaders"
+#endif
 
 namespace bg3
 {
@@ -80,6 +89,129 @@ int device_score(VkPhysicalDeviceType type)
     default: return 0;
     }
 }
+
+struct DebugVertex
+{
+    float position[3];
+    float color[3];
+};
+
+std::vector<DebugVertex> make_debug_vertices()
+{
+    std::vector<DebugVertex> vertices;
+    vertices.reserve(512);
+
+    const auto line = [&vertices](
+        float ax, float ay, float az,
+        float bx, float by, float bz,
+        float red, float green, float blue)
+    {
+        vertices.push_back({{ax, ay, az}, {red, green, blue}});
+        vertices.push_back({{bx, by, bz}, {red, green, blue}});
+    };
+
+    // XY ground grid. The game world uses +Z up and +X forward.
+    for (int coordinate = -12; coordinate <= 12; ++coordinate)
+    {
+        const float value = static_cast<float>(coordinate);
+        const float intensity = coordinate == 0 ? 0.26F : 0.105F;
+        line(value, -12.0F, 0.0F, value, 12.0F, 0.0F,
+             intensity, intensity * 1.25F, intensity * 1.55F);
+        line(-12.0F, value, 0.0F, 12.0F, value, 0.0F,
+             intensity, intensity * 1.25F, intensity * 1.55F);
+    }
+
+    // World axes.
+    line(-13.0F, 0.0F, 0.015F, 13.0F, 0.0F, 0.015F, 0.95F, 0.27F, 0.24F);
+    line(0.0F, -13.0F, 0.02F, 0.0F, 13.0F, 0.02F, 0.24F, 0.85F, 0.48F);
+    line(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 6.0F, 0.28F, 0.60F, 1.0F);
+
+    // Placeholder bird silhouette, facing +X. It is intentionally debug
+    // geometry, not an imported character model.
+    constexpr float body_z = 2.25F;
+    const float bird_r = 0.22F;
+    const float bird_g = 0.78F;
+    const float bird_b = 0.98F;
+
+    line(-1.0F, 0.0F, body_z, 1.25F, 0.0F, body_z,
+         bird_r, bird_g, bird_b);
+    line(0.90F, 0.0F, body_z, 1.35F, 0.0F, body_z + 0.12F,
+         bird_r, bird_g, bird_b);
+    line(1.35F, 0.0F, body_z + 0.12F,
+         1.55F, 0.0F, body_z + 0.04F, bird_r, bird_g, bird_b);
+
+    // Head ring.
+    constexpr float head_x = 1.30F;
+    constexpr float head_radius = 0.20F;
+    for (int segment = 0; segment < 8; ++segment)
+    {
+        const float a0 = static_cast<float>(segment) * 0.785398163F;
+        const float a1 = static_cast<float>(segment + 1) * 0.785398163F;
+        line(head_x + std::cos(a0) * head_radius,
+             std::sin(a0) * head_radius,
+             body_z + 0.19F + std::sin(a0) * head_radius,
+             head_x + std::cos(a1) * head_radius,
+             std::sin(a1) * head_radius,
+             body_z + 0.19F + std::sin(a1) * head_radius,
+             bird_r, bird_g, bird_b);
+    }
+
+    // Both wings, with leading edges and simple flight-feather guides.
+    for (const float side : {-1.0F, 1.0F})
+    {
+        const float root_y = side * 0.16F;
+        const float tip_y = side * 2.65F;
+        line(0.20F, root_y, body_z + 0.10F,
+             -0.10F, side * 0.95F, body_z + 0.55F,
+             bird_r, bird_g, bird_b);
+        line(-0.10F, side * 0.95F, body_z + 0.55F,
+             -0.48F, tip_y, body_z + 0.34F,
+             bird_r, bird_g, bird_b);
+        line(-0.48F, tip_y, body_z + 0.34F,
+             -0.95F, side * 1.85F, body_z + 0.05F,
+             bird_r, bird_g, bird_b);
+        line(-0.95F, side * 1.85F, body_z + 0.05F,
+             -0.55F, side * 0.55F, body_z - 0.10F,
+             bird_r, bird_g, bird_b);
+        line(-0.55F, side * 0.55F, body_z - 0.10F,
+             0.20F, root_y, body_z + 0.10F,
+             bird_r, bird_g, bird_b);
+
+        for (int feather = 0; feather < 5; ++feather)
+        {
+            const float t = static_cast<float>(feather) / 4.0F;
+            const float start_y = side * (0.50F + t * 1.30F);
+            const float end_y = side * (1.15F + t * 1.50F);
+            const float start_x = 0.05F - t * 0.50F;
+            const float end_x = -0.95F + t * 0.40F;
+            line(start_x, start_y, body_z + 0.42F - t * 0.15F,
+                 end_x, end_y, body_z + 0.05F - t * 0.12F,
+                 0.30F, 0.72F, 0.90F);
+        }
+    }
+
+    // Tail fan.
+    for (int feather = -2; feather <= 2; ++feather)
+    {
+        const float side = static_cast<float>(feather) * 0.22F;
+        line(-0.75F, 0.0F, body_z,
+             -1.65F, side, body_z - 0.02F + std::abs(side) * 0.20F,
+             bird_r, bird_g, bird_b);
+    }
+
+    // Legs and feet.
+    for (const float side : {-0.12F, 0.12F})
+    {
+        line(-0.05F, side, body_z - 0.08F,
+             -0.12F, side, body_z - 0.75F,
+             0.88F, 0.62F, 0.36F);
+        line(-0.12F, side, body_z - 0.75F,
+             0.20F, side, body_z - 0.80F,
+             0.88F, 0.62F, 0.36F);
+    }
+
+    return vertices;
+}
 } // namespace
 
 VulkanRenderer::VulkanRenderer(SDL_Window* window) noexcept
@@ -107,6 +239,8 @@ bool VulkanRenderer::initialize()
         !create_swapchain() ||
         !create_image_views() ||
         !create_render_pass() ||
+        !create_graphics_pipeline() ||
+        !create_debug_vertex_buffer() ||
         !create_framebuffers() ||
         !create_command_pool() ||
         !create_command_buffers() ||
