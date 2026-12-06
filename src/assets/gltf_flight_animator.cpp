@@ -104,7 +104,7 @@ GltfFlightAnimationClips discover_gltf_flight_animation_clips(
         "takeoff", "takeoffloop", "launch", "liftoff"
     };
     constexpr std::array<const char*, 4> landing_aliases{
-        "landing", "landingloop", "touchdown", "downstroke"
+        "landing", "landingloop", "touchdown", "landed"
     };
 
     GltfFlightAnimationClips result{};
