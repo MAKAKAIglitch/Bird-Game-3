@@ -192,6 +192,15 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
         transition_from_pose_ = current_pose_;
         transition_elapsed_s_ = 0.0;
         clip_elapsed_s_ = 0.0;
+        one_shot_finished_ = false;
+    }
+
+    const bool one_shot =
+        role == GltfFlightAnimationRole::takeoff ||
+        role == GltfFlightAnimationRole::landing;
+    if (!one_shot)
+    {
+        one_shot_finished_ = false;
     }
 
     GltfAnimationPoseResult target_pose = bind_pose;
@@ -201,6 +210,10 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
         : 0.0;
     const bool has_clip =
         std::isfinite(clip_duration) && clip_duration > 0.0;
+    if (one_shot && !has_clip)
+    {
+        one_shot_finished_ = true;
+    }
 
     if (has_clip)
     {
@@ -218,14 +231,12 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
         }
         else
         {
-            const bool one_shot =
-                role == GltfFlightAnimationRole::takeoff ||
-                role == GltfFlightAnimationRole::landing;
             if (one_shot)
             {
                 clip_elapsed_s_ = std::min(
                     clip_elapsed_s_ + safe_delta,
                     clip_duration);
+                one_shot_finished_ = clip_elapsed_s_ >= clip_duration;
             }
             else
             {
@@ -283,6 +294,11 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
     return output;
 }
 
+bool GltfFlightAnimator::one_shot_finished() const noexcept
+{
+    return one_shot_finished_;
+}
+
 void GltfFlightAnimator::reset() noexcept
 {
     active_role_ = GltfFlightAnimationRole::idle;
@@ -290,6 +306,7 @@ void GltfFlightAnimator::reset() noexcept
     current_pose_ = {};
     transition_elapsed_s_ = 0.0;
     clip_elapsed_s_ = 0.0;
+    one_shot_finished_ = false;
     initialized_ = false;
 }
 } // namespace bg3::assets
