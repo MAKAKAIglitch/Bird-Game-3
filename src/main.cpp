@@ -239,6 +239,7 @@ int run_application(const std::filesystem::path* model_path)
                           << ", flap=" << describe_animation_clip(loaded_model, animation_clips.flap)
                           << ", glide=" << describe_animation_clip(loaded_model, animation_clips.glide)
                           << ", stall=" << describe_animation_clip(loaded_model, animation_clips.stall)
+                          << ", ground_walk=" << describe_animation_clip(loaded_model, animation_clips.ground_walk)
                           << ", takeoff=" << describe_animation_clip(loaded_model, animation_clips.takeoff)
                           << ", landing=" << describe_animation_clip(loaded_model, animation_clips.landing)
                           << '\n';
