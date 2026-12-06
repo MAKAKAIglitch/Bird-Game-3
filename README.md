@@ -19,7 +19,7 @@ Bird Game 3 is a community-driven game project focused on detailed birds, physic
 
 ## Current status
 
-<badge>Early prototype</badge>
+**Status: early prototype**
 
 The repository currently contains:
 - A C++20 CMake project.
