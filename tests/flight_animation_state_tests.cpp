@@ -145,7 +145,25 @@ bool test_ground_contact_events_drive_one_shot_states()
 
     if (!require(controller.update(telemetry, 0.0, true) ==
                      FlightAnimationState::idle,
-                 "grounded bird should select idle even with airspeed telemetry"))
+                 "stationary grounded bird should select idle even with airspeed telemetry"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(
+                     telemetry, 0.0, true,
+                     bg3::simulation::FlightContactEvent::none,
+                     true, true) == FlightAnimationState::walking,
+                 "moving grounded bird should select the ground-walk animation"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(
+                     telemetry, 0.0, true,
+                     bg3::simulation::FlightContactEvent::none,
+                     true, false) == FlightAnimationState::idle,
+                 "stopping on the ground should return to idle"))
     {
         return false;
     }
@@ -216,6 +234,10 @@ bool test_state_names_are_stable()
                std::string_view(bg3::simulation::flight_animation_state_name(
                    FlightAnimationState::stalled)) == "STALL",
                "stall label should be stable") &&
+           require(
+               std::string_view(bg3::simulation::flight_animation_state_name(
+                   FlightAnimationState::walking)) == "WALK",
+               "ground-walk label should be stable") &&
            require(
                std::string_view(bg3::simulation::flight_animation_state_name(
                    FlightAnimationState::takeoff)) == "TAKEOFF",
