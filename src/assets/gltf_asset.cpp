@@ -3153,12 +3153,22 @@ GltfSkinningPaletteResult build_gltf_skinning_palette(
         return true;
     };
 
-    const std::array<float, 16>& mesh_world =
-        pose.world_matrices[primitive.mesh_node_index];
-    std::array<float, 16> inverse_mesh_world{};
-    if (!inverse_matrix(mesh_world, inverse_mesh_world))
+    // Runtime vertex positions already have the original mesh-node world
+    // transform baked in by the importer. Invert that bind-pose transform,
+    // not the animated pose's current mesh-node matrix.
+    const GltfAnimationPoseResult bind_pose = build_gltf_bind_pose(mesh);
+    if (!bind_pose.success ||
+        primitive.mesh_node_index >= bind_pose.world_matrices.size())
     {
-        return fail("The skinned mesh-node world transform is singular.");
+        return fail("Could not evaluate the skinned mesh-node bind transform.");
+    }
+
+    const std::array<float, 16>& mesh_bind_world =
+        bind_pose.world_matrices[primitive.mesh_node_index];
+    std::array<float, 16> inverse_mesh_bind_world{};
+    if (!inverse_matrix(mesh_bind_world, inverse_mesh_bind_world))
+    {
+        return fail("The skinned mesh-node bind transform is singular.");
     }
 
     result.matrices.reserve(skin.joint_node_indices.size());
@@ -3183,7 +3193,7 @@ GltfSkinningPaletteResult build_gltf_skinning_palette(
         const auto joint_bind = multiply_matrix(
             pose.world_matrices[joint_node], inverse_bind);
         const auto palette_matrix = multiply_matrix(
-            joint_bind, inverse_mesh_world);
+            joint_bind, inverse_mesh_bind_world);
         for (float value : palette_matrix)
         {
             if (!std::isfinite(value))
