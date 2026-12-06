@@ -135,9 +135,11 @@ bool apply_ground_leg_ik(
         for (std::size_t n=0;n<names.size();++n)
             if (mesh.rig_nodes[i].name==names[n]) nodes[n]=i;
 
+    // Generic user-supplied ground-walk clips need not use the bundled
+    // pigeon's joint names. Leave those rigs on their authored animation.
     if (std::any_of(nodes.begin(),nodes.end(),
         [&mesh](std::size_t n){return n>=mesh.rig_nodes.size();}))
-        return false;
+        return true;
     if (pose.local_rotations.size()!=mesh.rig_nodes.size() ||
         pose.local_translations.size()!=mesh.rig_nodes.size() ||
         pose.local_scales.size()!=mesh.rig_nodes.size() ||
