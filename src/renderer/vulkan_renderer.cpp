@@ -316,6 +316,12 @@ bool VulkanRenderer::create_swapchain()
         return false;
     }
 
+    if ((capabilities.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0)
+    {
+        std::cerr << "The selected Vulkan surface does not support color-attachment swapchain images.\n";
+        return false;
+    }
+
     const VkSurfaceFormatKHR surfaceFormat = choose_surface_format(formats);
 
     VkExtent2D extent{};
