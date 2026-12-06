@@ -13,7 +13,7 @@ FlightState make_initial_state() noexcept
     FlightState state{};
     state.position_m = {0.0, 0.0, 0.0};
     state.velocity_mps = {};
-    state.orientation.pitch_rad = 0.15;
+    state.orientation.pitch_rad = 0.0;
     state.grounded = true;
     return state;
 }
@@ -51,7 +51,8 @@ bool FlightSandbox::set_controls(const FlightControl& controls) noexcept
         !std::isfinite(controls.roll) ||
         !std::isfinite(controls.yaw) ||
         !std::isfinite(controls.ground_throttle) ||
-        !std::isfinite(controls.ground_steer))
+        !std::isfinite(controls.ground_steer) ||
+        !std::isfinite(controls.ground_pitch))
     {
         return false;
     }
@@ -62,6 +63,7 @@ bool FlightSandbox::set_controls(const FlightControl& controls) noexcept
     controls_.yaw = std::clamp(controls.yaw, -1.0, 1.0);
     controls_.ground_throttle = std::clamp(controls.ground_throttle, -1.0, 1.0);
     controls_.ground_steer = std::clamp(controls.ground_steer, -1.0, 1.0);
+    controls_.ground_pitch = std::clamp(controls.ground_pitch, -1.0, 1.0);
     return true;
 }
 
