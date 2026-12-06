@@ -141,7 +141,7 @@ if(BG3_BUILD_TOOLS)
     endif()
 endif()
 
-# Portable camera math is independent of the Vulkan renderer.
+# Portable debug-renderer math is independent of the Vulkan renderer.
 add_library(bg3_camera STATIC
     src/renderer/debug_camera.cpp
     src/renderer/debug_wing.cpp
