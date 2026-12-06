@@ -1730,6 +1730,538 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
 }
 
 
+
+bool VulkanRenderer::upload_mesh_texture(
+    const assets::GltfMeshTexture& source,
+    VkFormat format,
+    GpuMeshTexture& destination)
+{
+    if (device_ == VK_NULL_HANDLE || commandPool_ == VK_NULL_HANDLE ||
+        source.width == 0 || source.height == 0 ||
+        source.width > 8192U || source.height > 8192U)
+    {
+        std::cerr << "glTF texture has invalid dimensions or renderer state.\n";
+        return false;
+    }
+
+    const std::uint64_t expectedBytes =
+        static_cast<std::uint64_t>(source.width) *
+        static_cast<std::uint64_t>(source.height) * 4ULL;
+    if (expectedBytes > 256ULL * 1024ULL * 1024ULL ||
+        source.pixels.size() != expectedBytes)
+    {
+        std::cerr << "glTF texture pixel data has an invalid or oversized byte count.\n";
+        return false;
+    }
+
+    VkFormatProperties formatProperties{};
+    vkGetPhysicalDeviceFormatProperties(
+        physicalDevice_, format, &formatProperties);
+    if ((formatProperties.optimalTilingFeatures &
+         VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) == 0)
+    {
+        std::cerr << "The selected GPU does not support sampling the requested RGBA8 texture format.\n";
+        return false;
+    }
+
+    VkBuffer stagingBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+    VkCommandBuffer uploadCommandBuffer = VK_NULL_HANDLE;
+
+    const auto cleanupStaging = [&]()
+    {
+        if (uploadCommandBuffer != VK_NULL_HANDLE)
+        {
+            vkFreeCommandBuffers(
+                device_, commandPool_, 1, &uploadCommandBuffer);
+            uploadCommandBuffer = VK_NULL_HANDLE;
+        }
+        if (stagingBuffer != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(device_, stagingBuffer, nullptr);
+            stagingBuffer = VK_NULL_HANDLE;
+        }
+        if (stagingMemory != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device_, stagingMemory, nullptr);
+            stagingMemory = VK_NULL_HANDLE;
+        }
+    };
+
+    VkBufferCreateInfo stagingInfo{};
+    stagingInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    stagingInfo.size = static_cast<VkDeviceSize>(expectedBytes);
+    stagingInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    stagingInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+    VkResult result = vkCreateBuffer(
+        device_, &stagingInfo, nullptr, &stagingBuffer);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating image staging buffer failed with VkResult "
+                  << result << '\n';
+        return false;
+    }
+
+    VkMemoryRequirements stagingRequirements{};
+    vkGetBufferMemoryRequirements(
+        device_, stagingBuffer, &stagingRequirements);
+    std::uint32_t stagingMemoryType = 0;
+    if (!find_memory_type(
+            stagingRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+            stagingMemoryType))
+    {
+        std::cerr << "No host-visible memory for glTF texture staging.\n";
+        cleanupStaging();
+        return false;
+    }
+
+    VkMemoryAllocateInfo stagingAllocation{};
+    stagingAllocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    stagingAllocation.allocationSize = stagingRequirements.size;
+    stagingAllocation.memoryTypeIndex = stagingMemoryType;
+    result = vkAllocateMemory(
+        device_, &stagingAllocation, nullptr, &stagingMemory);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Allocating image staging memory failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        return false;
+    }
+
+    result = vkBindBufferMemory(
+        device_, stagingBuffer, stagingMemory, 0);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Binding image staging memory failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        return false;
+    }
+
+    void* mapped = nullptr;
+    result = vkMapMemory(
+        device_, stagingMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
+    if (result != VK_SUCCESS || mapped == nullptr)
+    {
+        std::cerr << "Mapping image staging memory failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        return false;
+    }
+
+    std::memcpy(
+        mapped, source.pixels.data(),
+        static_cast<std::size_t>(expectedBytes));
+
+    VkPhysicalDeviceMemoryProperties memoryProperties{};
+    vkGetPhysicalDeviceMemoryProperties(physicalDevice_, &memoryProperties);
+    const bool stagingCoherent =
+        (memoryProperties.memoryTypes[stagingMemoryType].propertyFlags &
+         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+    if (!stagingCoherent)
+    {
+        VkMappedMemoryRange range{};
+        range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        range.memory = stagingMemory;
+        range.offset = 0;
+        range.size = VK_WHOLE_SIZE;
+        result = vkFlushMappedMemoryRanges(device_, 1, &range);
+    }
+    vkUnmapMemory(device_, stagingMemory);
+    if (!stagingCoherent && result != VK_SUCCESS)
+    {
+        std::cerr << "Flushing image staging memory failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        return false;
+    }
+
+    VkImageCreateInfo imageInfo{};
+    imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = format;
+    imageInfo.extent = {source.width, source.height, 1};
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage =
+        VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+    result = vkCreateImage(
+        device_, &imageInfo, nullptr, &destination.image);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating glTF texture image failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        return false;
+    }
+
+    VkMemoryRequirements imageRequirements{};
+    vkGetImageMemoryRequirements(
+        device_, destination.image, &imageRequirements);
+    std::uint32_t imageMemoryType = 0;
+    if (!find_memory_type(
+            imageRequirements.memoryTypeBits,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            imageMemoryType))
+    {
+        std::cerr << "No device-local memory for glTF texture image.\n";
+        cleanupStaging();
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    VkMemoryAllocateInfo imageAllocation{};
+    imageAllocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    imageAllocation.allocationSize = imageRequirements.size;
+    imageAllocation.memoryTypeIndex = imageMemoryType;
+    result = vkAllocateMemory(
+        device_, &imageAllocation, nullptr, &destination.memory);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Allocating glTF texture image memory failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    result = vkBindImageMemory(
+        device_, destination.image, destination.memory, 0);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Binding glTF texture image memory failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    VkCommandBufferAllocateInfo commandAllocation{};
+    commandAllocation.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    commandAllocation.commandPool = commandPool_;
+    commandAllocation.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    commandAllocation.commandBufferCount = 1;
+    result = vkAllocateCommandBuffers(
+        device_, &commandAllocation, &uploadCommandBuffer);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Allocating texture upload command buffer failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    result = vkBeginCommandBuffer(uploadCommandBuffer, &beginInfo);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Beginning texture upload command buffer failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    VkImageMemoryBarrier toTransfer{};
+    toTransfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    toTransfer.srcAccessMask = 0;
+    toTransfer.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toTransfer.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    toTransfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    toTransfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toTransfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toTransfer.image = destination.image;
+    toTransfer.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    toTransfer.subresourceRange.baseMipLevel = 0;
+    toTransfer.subresourceRange.levelCount = 1;
+    toTransfer.subresourceRange.baseArrayLayer = 0;
+    toTransfer.subresourceRange.layerCount = 1;
+    vkCmdPipelineBarrier(
+        uploadCommandBuffer,
+        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        0,
+        0, nullptr,
+        0, nullptr,
+        1, &toTransfer);
+
+    VkBufferImageCopy copyRegion{};
+    copyRegion.bufferOffset = 0;
+    copyRegion.bufferRowLength = 0;
+    copyRegion.bufferImageHeight = 0;
+    copyRegion.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    copyRegion.imageSubresource.mipLevel = 0;
+    copyRegion.imageSubresource.baseArrayLayer = 0;
+    copyRegion.imageSubresource.layerCount = 1;
+    copyRegion.imageOffset = {0, 0, 0};
+    copyRegion.imageExtent = {source.width, source.height, 1};
+    vkCmdCopyBufferToImage(
+        uploadCommandBuffer,
+        stagingBuffer,
+        destination.image,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        1,
+        &copyRegion);
+
+    VkImageMemoryBarrier toShader{};
+    toShader.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    toShader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toShader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    toShader.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    toShader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toShader.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toShader.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toShader.image = destination.image;
+    toShader.subresourceRange = toTransfer.subresourceRange;
+    vkCmdPipelineBarrier(
+        uploadCommandBuffer,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+        0,
+        0, nullptr,
+        0, nullptr,
+        1, &toShader);
+
+    result = vkEndCommandBuffer(uploadCommandBuffer);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Ending texture upload command buffer failed with VkResult "
+                  << result << '\n';
+        cleanupStaging();
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &uploadCommandBuffer;
+    result = vkQueueSubmit(
+        graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+    if (result == VK_SUCCESS)
+    {
+        result = vkQueueWaitIdle(graphicsQueue_);
+    }
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Uploading glTF texture pixels failed with VkResult "
+                  << result << '\n';
+        static_cast<void>(vkDeviceWaitIdle(device_));
+        cleanupStaging();
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    vkFreeCommandBuffers(
+        device_, commandPool_, 1, &uploadCommandBuffer);
+    uploadCommandBuffer = VK_NULL_HANDLE;
+    vkDestroyBuffer(device_, stagingBuffer, nullptr);
+    stagingBuffer = VK_NULL_HANDLE;
+    vkFreeMemory(device_, stagingMemory, nullptr);
+    stagingMemory = VK_NULL_HANDLE;
+
+    VkImageViewCreateInfo viewInfo{};
+    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    viewInfo.image = destination.image;
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = format;
+    viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    viewInfo.subresourceRange.baseMipLevel = 0;
+    viewInfo.subresourceRange.levelCount = 1;
+    viewInfo.subresourceRange.baseArrayLayer = 0;
+    viewInfo.subresourceRange.layerCount = 1;
+    result = vkCreateImageView(
+        device_, &viewInfo, nullptr, &destination.view);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating glTF texture image view failed with VkResult "
+                  << result << '\n';
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    const auto to_filter = [](std::int32_t filter) noexcept
+    {
+        return filter == 9728 || filter == 9984 || filter == 9986
+            ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
+    };
+    const auto to_address_mode = [](std::int32_t mode) noexcept
+    {
+        switch (mode)
+        {
+        case 33071: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        case 33648: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+        case 10497:
+        default: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        }
+    };
+
+    VkSamplerCreateInfo samplerInfo{};
+    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    samplerInfo.magFilter = to_filter(source.mag_filter);
+    samplerInfo.minFilter = to_filter(source.min_filter);
+    samplerInfo.mipmapMode =
+        (source.min_filter == 9986 || source.min_filter == 9987)
+            ? VK_SAMPLER_MIPMAP_MODE_LINEAR
+            : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    samplerInfo.addressModeU = to_address_mode(source.wrap_s);
+    samplerInfo.addressModeV = to_address_mode(source.wrap_t);
+    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.mipLodBias = 0.0F;
+    samplerInfo.anisotropyEnable = VK_FALSE;
+    samplerInfo.maxAnisotropy = 1.0F;
+    samplerInfo.compareEnable = VK_FALSE;
+    samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+    samplerInfo.minLod = 0.0F;
+    samplerInfo.maxLod = 0.0F;
+    samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+    samplerInfo.unnormalizedCoordinates = VK_FALSE;
+
+    result = vkCreateSampler(
+        device_, &samplerInfo, nullptr, &destination.sampler);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating glTF texture sampler failed with VkResult "
+                  << result << '\n';
+        cleanup_gpu_mesh_texture(destination);
+        return false;
+    }
+
+    destination.valid = true;
+    return true;
+}
+
+bool VulkanRenderer::create_mesh_material_descriptors(
+    const assets::GltfMeshData& mesh,
+    const std::vector<GpuMeshTexture>& base_color_textures,
+    const std::vector<GpuMeshTexture>& metallic_roughness_textures,
+    VkDescriptorPool& descriptor_pool,
+    std::vector<VkDescriptorSet>& descriptor_sets)
+{
+    if (meshDescriptorSetLayout_ == VK_NULL_HANDLE ||
+        base_color_textures.empty() ||
+        metallic_roughness_textures.empty())
+    {
+        std::cerr << "Mesh material descriptors require a layout and fallback textures.\n";
+        return false;
+    }
+
+    const std::size_t materialCount =
+        std::max<std::size_t>(mesh.materials.size(), 1U);
+    if (materialCount > std::numeric_limits<std::uint32_t>::max() / 2U)
+    {
+        std::cerr << "Static mesh contains too many materials.\n";
+        return false;
+    }
+
+    VkDescriptorPoolSize poolSize{};
+    poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    poolSize.descriptorCount =
+        static_cast<std::uint32_t>(materialCount * 2U);
+
+    VkDescriptorPoolCreateInfo poolInfo{};
+    poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    poolInfo.maxSets = static_cast<std::uint32_t>(materialCount);
+    poolInfo.poolSizeCount = 1;
+    poolInfo.pPoolSizes = &poolSize;
+    VkResult result = vkCreateDescriptorPool(
+        device_, &poolInfo, nullptr, &descriptor_pool);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating mesh material descriptor pool failed with VkResult "
+                  << result << '\n';
+        return false;
+    }
+
+    std::vector<VkDescriptorSetLayout> layouts(
+        materialCount, meshDescriptorSetLayout_);
+    descriptor_sets.resize(materialCount, VK_NULL_HANDLE);
+
+    VkDescriptorSetAllocateInfo allocation{};
+    allocation.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocation.descriptorPool = descriptor_pool;
+    allocation.descriptorSetCount = static_cast<std::uint32_t>(materialCount);
+    allocation.pSetLayouts = layouts.data();
+    result = vkAllocateDescriptorSets(
+        device_, &allocation, descriptor_sets.data());
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Allocating mesh material descriptor sets failed with VkResult "
+                  << result << '\n';
+        return false;
+    }
+
+    const std::uint32_t fallbackBase =
+        static_cast<std::uint32_t>(base_color_textures.size() - 1U);
+    const std::uint32_t fallbackMetallic =
+        static_cast<std::uint32_t>(metallic_roughness_textures.size() - 1U);
+
+    for (std::size_t index = 0; index < materialCount; ++index)
+    {
+        const assets::GltfMeshMaterial material =
+            mesh.materials.empty() ? assets::GltfMeshMaterial{}
+                                   : mesh.materials[index];
+
+        const std::uint32_t baseIndex =
+            material.base_color_texture == assets::kNoGltfTexture
+                ? fallbackBase : material.base_color_texture;
+        const std::uint32_t metallicIndex =
+            material.metallic_roughness_texture == assets::kNoGltfTexture
+                ? fallbackMetallic : material.metallic_roughness_texture;
+
+        if (baseIndex >= base_color_textures.size() ||
+            metallicIndex >= metallic_roughness_textures.size() ||
+            !base_color_textures[baseIndex].valid ||
+            !metallic_roughness_textures[metallicIndex].valid)
+        {
+            std::cerr << "A glTF material references a texture that was not uploaded.\n";
+            return false;
+        }
+
+        const std::array<VkDescriptorImageInfo, 2> imageInfos{{
+            {base_color_textures[baseIndex].sampler,
+             base_color_textures[baseIndex].view,
+             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+            {metallic_roughness_textures[metallicIndex].sampler,
+             metallic_roughness_textures[metallicIndex].view,
+             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}
+        }};
+
+        std::array<VkWriteDescriptorSet, 2> writes{};
+        for (std::uint32_t binding = 0; binding < writes.size(); ++binding)
+        {
+            writes[binding].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[binding].dstSet = descriptor_sets[index];
+            writes[binding].dstBinding = binding;
+            writes[binding].dstArrayElement = 0;
+            writes[binding].descriptorCount = 1;
+            writes[binding].descriptorType =
+                VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[binding].pImageInfo = &imageInfos[binding];
+        }
+        vkUpdateDescriptorSets(
+            device_,
+            static_cast<std::uint32_t>(writes.size()),
+            writes.data(),
+            0,
+            nullptr);
+    }
+
+    return true;
+}
 bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
 {
     if (!initialized_ || device_ == VK_NULL_HANDLE ||
