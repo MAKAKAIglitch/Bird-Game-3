@@ -19,7 +19,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Create a logical Vulkan device and swapchain.
 - [x] Render the first clear-color frame.
 - [x] Add swapchain recreation on window resize.
-- [ ] Add Vulkan validation-layer support for Debug builds.
+- [x] Add optional Vulkan validation-layer support for Debug builds (platform runtime verification pending).
 - [x] Add the initial debug grid, world axes, wireframe bird placeholder, and free-fly camera controls (platform build verification pending).
 - [x] Add per-swapchain depth attachments and depth-tested rendering (platform build verification pending).
 - [ ] Verify the complete debug scene, camera controls, depth buffer, and shader build on Windows and Linux.
@@ -77,4 +77,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Add Vulkan validation layers and verify the debug scene on Windows and Linux. In parallel, connect the fixed-step clock and aerodynamic module to a controllable flight sandbox, then begin runtime glTF mesh/material upload. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene on Windows and Linux. In parallel, connect the fixed-step clock and aerodynamic module to a controllable flight sandbox, then begin runtime glTF mesh/material upload. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
