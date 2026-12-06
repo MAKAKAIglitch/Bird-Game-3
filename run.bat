@@ -61,7 +61,58 @@ cmake -S "%PROJECT_DIR%" -B "%BUILD_DIR%" ^
     -DBG3_BUILD_TOOLS=OFF ^
     -DBG3_BUILD_TESTS=OFF ^
     -DBG3_BUILD_JOLT=%BG3_BUILD_JOLT%
-if errorlevel 1 goto :configure_vulkan_sdk
+if errorlevel 1 goto :configure_failed
+
+echo.
+echo === Bird Game 3: build ===
+cmake --build "%BUILD_DIR%" --config Release --parallel %BUILD_JOBS% --target birdgame
+if errorlevel 1 goto :build_failed
+
+set "GAME_EXE=%BUILD_DIR%\Release\birdgame.exe"
+if not exist "%GAME_EXE%" (
+    echo [ERROR] Build finished, but the expected executable was not found:
+    echo "%GAME_EXE%"
+    goto :finish
+)
+
+echo.
+echo === Starting Bird Game 3 ===
+echo Executable: "%GAME_EXE%"
+echo.
+
+"%GAME_EXE%" %*
+set "EXIT_CODE=%ERRORLEVEL%"
+if not "%EXIT_CODE%"=="0" (
+    echo.
+    echo [ERROR] Bird Game 3 exited with code %EXIT_CODE%.
+) else (
+    echo.
+    echo Bird Game 3 closed normally.
+)
+goto :finish
+
+:configure_failed
+echo.
+echo [ERROR] CMake configuration failed.
+echo Check the compiler, Visual Studio 2022 installation, Vulkan SDK and network connection.
+goto :finish
+
+:build_failed
+echo.
+echo [ERROR] Compilation failed. The compiler diagnostics are shown above.
+goto :finish
+
+:finish
+echo.
+if /I "%BG3_NO_PAUSE%"=="1" (
+    echo BG3_NO_PAUSE=1: leaving the terminal without a pause.
+) else (
+    echo Press any key to close this window...
+    pause >nul
+)
+endlocal & exit /b %EXIT_CODE%
+
+:configure_vulkan_sdk
 rem Prefer a working environment variable from the current process.
 if defined VULKAN_SDK if exist "%VULKAN_SDK%\Bin\glslangValidator.exe" goto :vulkan_sdk_ready
 set "VULKAN_SDK="
@@ -126,54 +177,3 @@ if errorlevel 1 (
 
 echo Vulkan SDK detected: "%VULKAN_SDK%"
 exit /b 0
-
-:configure_failed
-
-echo.
-echo === Bird Game 3: build ===
-cmake --build "%BUILD_DIR%" --config Release --parallel %BUILD_JOBS% --target birdgame
-if errorlevel 1 goto :build_failed
-
-set "GAME_EXE=%BUILD_DIR%\Release\birdgame.exe"
-if not exist "%GAME_EXE%" (
-    echo [ERROR] Build finished, but the expected executable was not found:
-    echo "%GAME_EXE%"
-    goto :finish
-)
-
-echo.
-echo === Starting Bird Game 3 ===
-echo Executable: "%GAME_EXE%"
-echo.
-
-"%GAME_EXE%" %*
-set "EXIT_CODE=%ERRORLEVEL%"
-if not "%EXIT_CODE%"=="0" (
-    echo.
-    echo [ERROR] Bird Game 3 exited with code %EXIT_CODE%.
-) else (
-    echo.
-    echo Bird Game 3 closed normally.
-)
-goto :finish
-
-:configure_failed
-echo.
-echo [ERROR] CMake configuration failed.
-echo Check the compiler, Visual Studio 2022 installation, Vulkan SDK and network connection.
-goto :finish
-
-:build_failed
-echo.
-echo [ERROR] Compilation failed. The compiler diagnostics are shown above.
-goto :finish
-
-:finish
-echo.
-if /I "%BG3_NO_PAUSE%"=="1" (
-    echo BG3_NO_PAUSE=1: leaving the terminal without a pause.
-) else (
-    echo Press any key to close this window...
-    pause >nul
-)
-endlocal & exit /b %EXIT_CODE%
