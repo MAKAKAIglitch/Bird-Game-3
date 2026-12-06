@@ -58,6 +58,8 @@ bool FlightSandbox::set_controls(const FlightControl& controls) noexcept
     controls_.pitch = std::clamp(controls.pitch, -1.0, 1.0);
     controls_.roll = std::clamp(controls.roll, -1.0, 1.0);
     controls_.yaw = std::clamp(controls.yaw, -1.0, 1.0);
+    controls_.ground_throttle = std::clamp(controls.ground_throttle, -1.0, 1.0);
+    controls_.ground_steer = std::clamp(controls.ground_steer, -1.0, 1.0);
     return true;
 }
 
