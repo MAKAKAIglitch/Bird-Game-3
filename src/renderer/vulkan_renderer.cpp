@@ -1,5 +1,6 @@
 #include "renderer/vulkan_renderer.hpp"
 #include "renderer/debug_wing.hpp"
+#include "renderer/debug_forces.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -172,11 +173,7 @@ int device_score(VkPhysicalDeviceType type)
     }
 }
 
-struct DebugVertex
-{
-    float position[3];
-    float color[3];
-};
+using DebugVertex = renderer::DebugLineVertex;
 
 std::vector<DebugVertex> make_debug_vertices(
     std::uint32_t& birdFirstVertex,
@@ -1464,65 +1461,27 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
     }
 
     constexpr float forceScale = 0.25F;
-    constexpr std::array<std::array<float, 3>, 4> forceColors{{
-        {0.25F, 0.95F, 0.45F},
-        {1.00F, 0.38F, 0.20F},
-        {0.25F, 0.60F, 1.00F},
-        {0.95F, 0.78F, 0.28F}
-    }};
-    const std::array<simulation::Vec3, 4> forces{
-        flightTelemetry_.lift_force_n,
-        flightTelemetry_.drag_force_n,
-        flightTelemetry_.thrust_force_n,
-        flightTelemetry_.weight_force_n
-    };
-
-    std::array<DebugVertex, 8> vertices{};
-    std::uint32_t vertexCount = 0;
-    for (std::size_t index = 0; index < forces.size(); ++index)
-    {
-        const simulation::Vec3& force = forces[index];
-        const float startX = static_cast<float>(lastBirdPosition_.x);
-        const float startY = static_cast<float>(lastBirdPosition_.y);
-        const float startZ = static_cast<float>(lastBirdPosition_.z);
-        const float endX = static_cast<float>(lastBirdPosition_.x + force.x * forceScale);
-        const float endY = static_cast<float>(lastBirdPosition_.y + force.y * forceScale);
-        const float endZ = static_cast<float>(lastBirdPosition_.z + force.z * forceScale);
-
-        if (!std::isfinite(startX) || !std::isfinite(startY) ||
-            !std::isfinite(startZ) || !std::isfinite(endX) ||
-            !std::isfinite(endY) || !std::isfinite(endZ))
-        {
-            continue;
-        }
-
-        const auto& color = forceColors[index];
-        vertices[vertexCount++] = {
-            {startX, startY, startZ}, {color[0], color[1], color[2]}
-        };
-        vertices[vertexCount++] = {
-            {endX, endY, endZ}, {color[0], color[1], color[2]}
-        };
-    }
-
-    if (vertexCount == 0)
+    const renderer::DebugForceBatch batch =
+        renderer::make_debug_force_batch(
+            lastBirdPosition_, flightTelemetry_, forceScale);
+    if (batch.vertex_count == 0)
     {
         return true;
     }
 
     if (forceVertexMapped_[frame_index] == nullptr)
     {
-        std::cerr << "Aerodynamic debug vertex memory is not mapped.\n";
+        std::cerr << "Aerodynamic debug vertex memory is not mapped.\\n";
         return false;
     }
 
     const VkDeviceSize writeSize =
-        static_cast<VkDeviceSize>(vertexCount) * sizeof(DebugVertex);
+        static_cast<VkDeviceSize>(batch.vertex_count) * sizeof(DebugVertex);
     std::memcpy(
         forceVertexMapped_[frame_index],
-        vertices.data(),
+        batch.vertices.data(),
         static_cast<std::size_t>(writeSize));
-    VkResult result = VK_SUCCESS;
+
     if (!forceVertexMemoryCoherent_[frame_index])
     {
         VkMappedMemoryRange range{};
@@ -1530,16 +1489,16 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
         range.memory = forceVertexMemories_[frame_index];
         range.offset = 0;
         range.size = VK_WHOLE_SIZE;
-        result = vkFlushMappedMemoryRanges(device_, 1, &range);
+        const VkResult result = vkFlushMappedMemoryRanges(device_, 1, &range);
         if (result != VK_SUCCESS)
         {
             std::cerr << "Flushing aerodynamic debug vertex memory failed with VkResult "
-                      << result << '\n';
+                      << result << '\\n';
             return false;
         }
     }
 
-    forceVertexCounts_[frame_index] = vertexCount;
+    forceVertexCounts_[frame_index] = batch.vertex_count;
     return true;
 }
 
