@@ -57,10 +57,11 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Phase-lock the first one-cycle wingbeat clip to the fixed-step flight simulation and blend TRS poses back to bind pose with a smoothed visual envelope.
 - [x] Add telemetry-driven IDLE/FLAP/GLIDE/STALL state selection with hysteresis.
 - [x] Discover semantic glTF clips by conventional names and cross-fade IDLE, FLAP, GLIDE, and STALL poses; missing clips fall back to bind pose.
-- [ ] Author dedicated idle, glide, stall, takeoff, landing, and ground-movement clips; connect takeoff and landing to ground-state events.
+- [x] Add idle, glide, and stall loop clips plus one-shot takeoff and landing clips to the bundled pigeon.
+- [ ] Connect takeoff and landing clip selection to physical ground-state events; add ground-movement clips.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
-- [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and a wing-flap clip.
+- [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and six semantic flight clips.
 - [ ] Replace the prototype with a detailed pigeon model and refine its feather/wing geometry using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
 - [ ] Add LODs and a performance budget for feathers.
@@ -93,4 +94,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then import and rig the first detailed pigeon and author semantic clips for idle, gliding, stalling, takeoff, and landing. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then validate the six prototype clips visually on Vulkan, connect takeoff/landing to ground-state events, and refine the pigeon into a detailed model. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
