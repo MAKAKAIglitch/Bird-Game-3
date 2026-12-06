@@ -40,7 +40,7 @@ Configure and build:
       -DBG3_BUILD_JOLT=OFF \
       -DBG3_BUILD_TOOLS=ON \
       -DBG3_BUILD_TESTS=ON
-    cmake --build build-assets --target bg3_asset_inspector --parallel 4
+    cmake --build build-assets --parallel 4
     ctest --test-dir build-assets --output-on-failure
 
 Inspect a model:
