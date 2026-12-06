@@ -65,7 +65,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Connect takeoff and landing clip selection to physical ground-state events and return to normal flight/idle animations after the one-shot clips finish.
 - [x] Add a looped `ground_walk_loop` pose clip with alternating left/right leg swings.
 - [x] Extend the pigeon to a seven-joint skin with two leg bones, weighted foot geometry, and bind-pose matrices.
-- [ ] Add leg joints and a real alternating step gait; add terrain-aware contact geometry.
+- [x] Add leg joints and a real alternating step gait.
+- [ ] Add articulated knee/ankle chains and terrain-aware contact geometry.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [x] Add an original CC0 low-poly pigeon prototype with four material groups, a seven-joint rig with skinned feet, and seven semantic flight/ground clips.
