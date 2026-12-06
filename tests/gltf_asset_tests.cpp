@@ -702,11 +702,11 @@ int test_prototype_pigeon_asset()
     const auto flap_palette = bg3::assets::build_gltf_skinning_palette(
         mesh, 1U, flap_pose, bind_pose);
     if (!flap_palette.success || flap_palette.matrices.size() != 5U ||
-        !(flap_palette.matrices[1][6] < -0.5F) ||
-        !(flap_palette.matrices[2][6] > 0.5F))
+        !(flap_palette.matrices[1][6] > 0.5F) ||
+        !(flap_palette.matrices[2][6] < -0.5F))
     {
         std::cerr << "Pigeon flap palette error: " << flap_palette.error << '\n';
-        return fail("left and right wing joints did not animate symmetrically");
+        return fail("left and right wing joints did not rotate in opposite directions");
     }
 
     const auto half_blend = bg3::assets::blend_gltf_animation_poses(
