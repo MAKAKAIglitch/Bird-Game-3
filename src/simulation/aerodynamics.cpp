@@ -95,6 +95,11 @@ bool valid_parameters(const FlightParameters& p) noexcept
            p.ground_braking_mps2 >= 0.0 &&
            std::isfinite(p.ground_turn_rate_rad_s) &&
            p.ground_turn_rate_rad_s >= 0.0 &&
+           std::isfinite(p.ground_pitch_rate_rad_s) &&
+           p.ground_pitch_rate_rad_s > 0.0 &&
+           std::isfinite(p.maximum_ground_pitch_rad) &&
+           p.maximum_ground_pitch_rad > 0.0 &&
+           p.maximum_ground_pitch_rad < kMaximumPitchRad &&
            std::isfinite(p.ground_lateral_friction_per_s) &&
            p.ground_lateral_friction_per_s >= 0.0;
 }
@@ -159,7 +164,8 @@ bool evaluate_flight_forces(
         !std::isfinite(control.wingbeat) || !std::isfinite(control.pitch) ||
         !std::isfinite(control.roll) || !std::isfinite(control.yaw) ||
         !std::isfinite(control.ground_throttle) ||
-        !std::isfinite(control.ground_steer))
+        !std::isfinite(control.ground_steer) ||
+        !std::isfinite(control.ground_pitch))
     {
         return false;
     }
@@ -314,7 +320,13 @@ bool step_flight(
                     std::clamp(control.ground_steer, -1.0, 1.0) *
                         parameters.ground_turn_rate_rad_s *
                         steering_speed_factor * delta_time_s);
-                next_state.orientation.pitch_rad = 0.0;
+                const double ground_pitch_delta =
+                    std::clamp(control.ground_pitch, -1.0, 1.0) *
+                    parameters.ground_pitch_rate_rad_s * delta_time_s;
+                next_state.orientation.pitch_rad = std::clamp(
+                    state.orientation.pitch_rad + ground_pitch_delta,
+                    0.0,
+                    parameters.maximum_ground_pitch_rad);
                 next_state.orientation.roll_rad = 0.0;
                 next_state.angular_velocity_rad_s.x = 0.0;
                 next_state.angular_velocity_rad_s.y = 0.0;
