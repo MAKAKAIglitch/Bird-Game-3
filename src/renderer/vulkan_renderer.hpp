@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/debug_camera.hpp"
+#include "renderer/debug_wing.hpp"
 #include "simulation/aerodynamics.hpp"
 
 #include <SDL3/SDL.h>
@@ -25,7 +26,10 @@ public:
     bool draw_frame();
     void process_event(const SDL_Event& event);
     void update_camera(float delta_time_s);
-    void set_bird_state(const simulation::FlightState& state) noexcept;
+    void set_bird_state(
+        const simulation::FlightState& state,
+        double wingbeat_phase_rad,
+        double wingbeat_amount) noexcept;
     void notify_window_resized() noexcept;
     void wait_idle() noexcept;
 
@@ -90,13 +94,21 @@ private:
     VkDeviceMemory debugVertexMemory_ = VK_NULL_HANDLE;
     std::uint32_t debugVertexCount_ = 0;
     std::uint32_t birdFirstVertex_ = 0;
-    std::uint32_t birdVertexCount_ = 0;
-    std::array<float, 16> birdModelMatrix_{
+    std::uint32_t birdBodyVertexCount_ = 0;
+    std::uint32_t leftWingFirstVertex_ = 0;
+    std::uint32_t leftWingVertexCount_ = 0;
+    std::uint32_t rightWingFirstVertex_ = 0;
+    std::uint32_t rightWingVertexCount_ = 0;
+    std::uint32_t birdTailFirstVertex_ = 0;
+    std::uint32_t birdTailVertexCount_ = 0;
+    renderer::Matrix4f birdModelMatrix_{
         1.0F, 0.0F, 0.0F, 0.0F,
         0.0F, 1.0F, 0.0F, 0.0F,
         0.0F, 0.0F, 1.0F, 0.0F,
         0.0F, 0.0F, 0.0F, 1.0F
     };
+    renderer::Matrix4f leftWingModelMatrix_{};
+    renderer::Matrix4f rightWingModelMatrix_{};
     simulation::Vec3 lastBirdPosition_{};
     bool hasLastBirdPosition_ = false;
 
