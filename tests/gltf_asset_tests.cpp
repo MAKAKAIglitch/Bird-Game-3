@@ -368,7 +368,7 @@ int test_animation_clip_import_and_sampling()
     if (!bind_pose.success ||
         bind_pose.local_trs_enabled.size() != imported.mesh.rig_nodes.size())
     {
-        std::cerr << "Animation bind-pose error: " << bind_pose.error << '\\n';
+        std::cerr << "Animation bind-pose error: " << bind_pose.error << '\n';
         return fail("bind pose did not retain local TRS values for blending");
     }
 
@@ -381,7 +381,7 @@ int test_animation_clip_import_and_sampling()
     if (!zero_blend.success || !full_blend.success || !half_blend.success)
     {
         std::cerr << "Pose blend errors: " << zero_blend.error << " / "
-                  << full_blend.error << " / " << half_blend.error << '\\n';
+                  << full_blend.error << " / " << half_blend.error << '\n';
         return fail("animation poses could not be cross-faded");
     }
 
