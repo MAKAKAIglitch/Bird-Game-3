@@ -1,5 +1,6 @@
 #define SDL_MAIN_HANDLED
 
+#include "assets/gltf_asset.hpp"
 #include "platform/cpu_features.hpp"
 #include "renderer/vulkan_renderer.hpp"
 #include "simulation/flight_sandbox.hpp"
@@ -8,14 +9,16 @@
 #include <SDL3/SDL.h>
 
 #include <chrono>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <string_view>
+#include <utility>
 
 namespace
 {
-constexpr std::string_view kVersion = "0.8.0";
+constexpr std::string_view kVersion = "0.9.0";
 
 void print_cpu_features()
 {
@@ -46,8 +49,26 @@ int run_self_test()
     return 0;
 }
 
-int run_application()
+int run_application(const std::filesystem::path* model_path)
 {
+    bg3::assets::GltfMeshData loaded_model;
+    if (model_path != nullptr)
+    {
+        bg3::assets::GltfMeshResult import_result =
+            bg3::assets::load_gltf_scene_mesh(*model_path);
+        if (!import_result.success)
+        {
+            std::cerr << "Could not import model '" << model_path->string()
+                      << "': " << import_result.error << '\n';
+            return 1;
+        }
+
+        loaded_model = std::move(import_result.mesh);
+        std::cout << "CPU glTF import: " << loaded_model.vertices.size()
+                  << " vertices, " << loaded_model.indices.size() / 3U
+                  << " triangles.\n";
+    }
+
     SDL_SetMainReady();
 
     if (!SDL_Init(SDL_INIT_VIDEO))
@@ -76,9 +97,15 @@ int run_application()
         {
             exitCode = 1;
         }
+        else if (model_path != nullptr &&
+                 !renderer.upload_static_mesh(loaded_model))
+        {
+            exitCode = 1;
+        }
         else
         {
             std::cout << "Rendering the Bird Game 3 flight sandbox.\n"
+                         "Optional model loading: birdgame --model path/to/bird.glb\n"
                          "Flight: Space flap, arrows pitch/bank, Q/E yaw. "
                          "Camera: WASD move, R/F vertical, Shift boost, "
                          "hold right mouse to look, Escape releases mouse. "
@@ -207,23 +234,44 @@ int main(int argc, char** argv)
     {
         const std::string_view argument{argv[1]};
 
-        if (argument == "--version")
+        if (argument == "--version" && argc == 2)
         {
             std::cout << "Bird Game 3 " << kVersion << '\n';
             return 0;
         }
 
-        if (argument == "--cpu-info")
+        if (argument == "--cpu-info" && argc == 2)
         {
             print_cpu_features();
             return 0;
         }
 
-        if (argument == "--self-test")
+        if (argument == "--self-test" && argc == 2)
         {
             return run_self_test();
         }
+
+        if (argument == "--help" && argc == 2)
+        {
+            std::cout << "Bird Game 3 " << kVersion << "\n\n"
+                         "Usage:\n"
+                         "  birdgame\n"
+                         "  birdgame --model <file.gltf|file.glb>\n"
+                         "  birdgame --version\n"
+                         "  birdgame --cpu-info\n"
+                         "  birdgame --self-test\n";
+            return 0;
+        }
+
+        if (argument == "--model" && argc == 3)
+        {
+            const std::filesystem::path modelPath{argv[2]};
+            return run_application(&modelPath);
+        }
+
+        std::cerr << "Invalid arguments. Run birdgame --help.\n";
+        return 2;
     }
 
-    return run_application();
+    return run_application(nullptr);
 }
