@@ -3,6 +3,7 @@
 #include "platform/cpu_features.hpp"
 #include "renderer/vulkan_renderer.hpp"
 
+#include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
 
 #include <iostream>
