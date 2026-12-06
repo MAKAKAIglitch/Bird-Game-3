@@ -84,6 +84,9 @@ int test_diagonal_movement_is_normalized()
     DebugCamera forward_camera;
     DebugCamera diagonal_camera;
 
+    const Vec3f forward_initial = forward_camera.position();
+    const Vec3f diagonal_initial = diagonal_camera.position();
+
     forward_camera.move(CameraMovement{.forward = 1.0F}, 1.0F / 60.0F);
     diagonal_camera.move(
         CameraMovement{.forward = 1.0F, .right = 1.0F}, 1.0F / 60.0F);
@@ -91,11 +94,13 @@ int test_diagonal_movement_is_normalized()
     const Vec3f a = forward_camera.position();
     const Vec3f b = diagonal_camera.position();
     const float forward_distance = std::sqrt(
-        (a.x - 8.0F) * (a.x - 8.0F) +
-        (a.y + 12.0F) * (a.y + 12.0F));
+        (a.x - forward_initial.x) * (a.x - forward_initial.x) +
+        (a.y - forward_initial.y) * (a.y - forward_initial.y) +
+        (a.z - forward_initial.z) * (a.z - forward_initial.z));
     const float diagonal_distance = std::sqrt(
-        (b.x - 8.0F) * (b.x - 8.0F) +
-        (b.y + 12.0F) * (b.y + 12.0F));
+        (b.x - diagonal_initial.x) * (b.x - diagonal_initial.x) +
+        (b.y - diagonal_initial.y) * (b.y - diagonal_initial.y) +
+        (b.z - diagonal_initial.z) * (b.z - diagonal_initial.z));
 
     if (!nearly_equal(forward_distance, diagonal_distance))
         return fail("camera test: diagonal movement is faster than straight movement");
