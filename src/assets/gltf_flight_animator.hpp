@@ -13,6 +13,7 @@ enum class GltfFlightAnimationRole : std::uint8_t
     flap,
     glide,
     stall,
+    ground_walk,
     takeoff,
     landing
 };
@@ -26,6 +27,7 @@ struct GltfFlightAnimationClips
     std::size_t flap = kNoGltfAnimation;
     std::size_t glide = kNoGltfAnimation;
     std::size_t stall = kNoGltfAnimation;
+    std::size_t ground_walk = kNoGltfAnimation;
     std::size_t takeoff = kNoGltfAnimation;
     std::size_t landing = kNoGltfAnimation;
 
