@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(BirdGame3
-    VERSION 0.14.0
+    VERSION 0.15.0
     DESCRIPTION "Open-source open-world bird flight and combat game"
     LANGUAGES CXX
 )
@@ -176,6 +176,7 @@ add_library(bg3_simulation STATIC
     src/simulation/aerodynamics.cpp
     src/simulation/fixed_step_clock.cpp
     src/simulation/flight_sandbox.cpp
+    src/simulation/flight_animation_state.cpp
 )
 target_include_directories(bg3_simulation PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -294,6 +295,20 @@ if(BG3_BUILD_TESTS)
         target_compile_options(birdgame_flight_sandbox_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME birdgame_flight_sandbox_tests COMMAND birdgame_flight_sandbox_tests)
+
+    add_executable(birdgame_flight_animation_state_tests
+        tests/flight_animation_state_tests.cpp
+    )
+    target_link_libraries(birdgame_flight_animation_state_tests PRIVATE bg3_simulation)
+    if(MSVC)
+        target_compile_options(birdgame_flight_animation_state_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(birdgame_flight_animation_state_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(
+        NAME birdgame_flight_animation_state_tests
+        COMMAND birdgame_flight_animation_state_tests
+    )
 
     if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
         add_executable(birdgame_gltf_asset_tests
