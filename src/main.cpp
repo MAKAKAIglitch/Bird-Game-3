@@ -24,7 +24,7 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.17.0";
+constexpr std::string_view kVersion = "0.18.0";
 
 void print_cpu_features()
 {
@@ -79,6 +79,10 @@ bg3::assets::GltfFlightAnimationRole to_gltf_animation_role(
         return bg3::assets::GltfFlightAnimationRole::glide;
     case bg3::simulation::FlightAnimationState::stalled:
         return bg3::assets::GltfFlightAnimationRole::stall;
+    case bg3::simulation::FlightAnimationState::takeoff:
+        return bg3::assets::GltfFlightAnimationRole::takeoff;
+    case bg3::simulation::FlightAnimationState::landing:
+        return bg3::assets::GltfFlightAnimationRole::landing;
     }
     return bg3::assets::GltfFlightAnimationRole::idle;
 }
@@ -248,6 +252,13 @@ int run_application(const std::filesystem::path* model_path)
             const bg3::assets::GltfFlightAnimationClips animation_clips =
                 bg3::assets::discover_gltf_flight_animation_clips(loaded_model);
             bg3::assets::GltfFlightAnimator model_animator(animation_clips);
+            const bool has_skinned_model = std::any_of(
+                loaded_model.primitives.begin(),
+                loaded_model.primitives.end(),
+                [](const bg3::assets::GltfMeshPrimitive& primitive)
+                {
+                    return primitive.skin_index != bg3::assets::kNoGltfSkin;
+                });
             bg3::simulation::FlightAnimationState animation_state =
                 bg3::simulation::FlightAnimationState::idle;
             renderer.set_bird_state(
@@ -317,7 +328,10 @@ int run_application(const std::filesystem::path* model_path)
                     {
                         animation_state = animation_state_controller.update(
                             flight.telemetry(),
-                            flight.interpolated_wingbeat_amount());
+                            flight.interpolated_wingbeat_amount(),
+                            flight.state().grounded,
+                            flight.contact_event(),
+                            !has_skinned_model || model_animator.one_shot_finished());
                         renderer.set_bird_state(
                             flight.interpolated_state(),
                             flight.interpolated_wingbeat_phase_rad(),
