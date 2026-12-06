@@ -244,8 +244,9 @@ int run_application(const std::filesystem::path* model_path)
                           << ", landing=" << describe_animation_clip(loaded_model, animation_clips.landing)
                           << '\n';
             }
-            std::cout << "Flight: start grounded; hold Space to accelerate and take off. "
-                         "Arrows pitch/bank, Q/E yaw.\n"
+            std::cout << "Flight: on ground, Up/Down taxi and Left/Right steer; "
+                         "Space adds wingbeat thrust. In air, Up/Down pitch, "
+                         "Left/Right bank, Q/E yaw.\n"
                          "Model loading: birdgame --model path/to/bird.glb\n"
                          "Camera: WASD move, R/F vertical, Shift boost, "
                          "hold right mouse to look, Escape releases mouse. "
