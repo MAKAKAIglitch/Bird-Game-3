@@ -583,6 +583,144 @@ int test_bind_pose_and_skinning_palette()
     return 0;
 }
 
+int test_prototype_pigeon_asset()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_ASSET_DIR) / "prototype_pigeon.gltf";
+    const bg3::assets::GltfAssetResult inspected =
+        bg3::assets::inspect_gltf_asset(fixture);
+    if (!inspected.success ||
+        inspected.report.meshes != 1 ||
+        inspected.report.skins != 1 ||
+        inspected.report.animations != 1 ||
+        inspected.report.animation_channels != 2)
+    {
+        std::cerr << "Pigeon inspection error: " << inspected.error << '\n';
+        return fail("prototype pigeon inventory is incorrect");
+    }
+
+    const bg3::assets::GltfMeshResult imported =
+        bg3::assets::load_gltf_scene_mesh(fixture);
+    if (!imported.success)
+    {
+        std::cerr << "Pigeon importer error: " << imported.error << '\n';
+        return fail("original prototype pigeon could not be imported");
+    }
+
+    const bg3::assets::GltfMeshData& mesh = imported.mesh;
+    if (mesh.vertices.size() < 1500U ||
+        mesh.indices.size() < 2500U ||
+        mesh.primitives.size() != 4U ||
+        mesh.materials.size() != 4U ||
+        mesh.rig_nodes.size() != 7U ||
+        mesh.skins.size() != 1U ||
+        mesh.skins[0].joint_node_indices !=
+            std::vector<std::uint32_t>{1U, 2U, 3U, 4U, 5U} ||
+        mesh.animations.size() != 1U ||
+        mesh.animations[0].name != "flap_cycle" ||
+        mesh.animations[0].channels.size() != 2U)
+    {
+        return fail("prototype pigeon geometry, materials, rig, or flap clip is incomplete");
+    }
+
+    for (const bg3::assets::GltfMeshPrimitive& primitive : mesh.primitives)
+    {
+        if (primitive.skin_index != 0U ||
+            primitive.mesh_node_index != 6U ||
+            primitive.index_count == 0U ||
+            primitive.index_count % 3U != 0U)
+        {
+            return fail("prototype pigeon primitive does not reference its shared skin correctly");
+        }
+    }
+
+    for (const bg3::assets::GltfMeshVertex& vertex : mesh.vertices)
+    {
+        float weight_sum = 0.0F;
+        for (std::size_t influence = 0; influence < 4U; ++influence)
+        {
+            if (!std::isfinite(vertex.weights[influence]) ||
+                vertex.weights[influence] < 0.0F)
+            {
+                return fail("prototype pigeon contains an invalid vertex skin weight");
+            }
+            weight_sum += vertex.weights[influence];
+            if (vertex.weights[influence] > 0.0F &&
+                vertex.joints[influence] >= 5U)
+            {
+                return fail("prototype pigeon vertex references a missing joint");
+            }
+        }
+        if (std::abs(weight_sum - 1.0F) > 1.0e-4F)
+        {
+            return fail("prototype pigeon vertex weights are not normalized");
+        }
+    }
+
+    const auto close = [](float left, float right)
+    {
+        return std::abs(left - right) <= 1.0e-4F;
+    };
+
+    const auto bind_pose = bg3::assets::build_gltf_bind_pose(mesh);
+    if (!bind_pose.success)
+    {
+        std::cerr << "Pigeon bind-pose error: " << bind_pose.error << '\n';
+        return fail("prototype pigeon bind pose could not be composed");
+    }
+    for (std::size_t primitive_index = 0;
+         primitive_index < mesh.primitives.size(); ++primitive_index)
+    {
+        const auto palette = bg3::assets::build_gltf_skinning_palette(
+            mesh, primitive_index, bind_pose, bind_pose);
+        if (!palette.success || palette.matrices.size() != 5U)
+        {
+            std::cerr << "Pigeon bind-palette error: " << palette.error << '\n';
+            return fail("prototype pigeon did not produce a five-joint bind palette");
+        }
+        for (const auto& matrix : palette.matrices)
+        {
+            for (std::size_t component = 0; component < 16U; ++component)
+            {
+                const float expected =
+                    component % 5U == 0U ? 1.0F : 0.0F;
+                if (!close(matrix[component], expected))
+                {
+                    return fail("prototype pigeon inverse-bind matrices do not produce identity at rest");
+                }
+            }
+        }
+    }
+
+    const auto flap_pose =
+        bg3::assets::sample_gltf_animation(mesh, 0U, 0.5F);
+    if (!flap_pose.success)
+    {
+        std::cerr << "Pigeon flap pose error: " << flap_pose.error << '\n';
+        return fail("prototype pigeon flap clip could not be sampled");
+    }
+    const auto flap_palette = bg3::assets::build_gltf_skinning_palette(
+        mesh, 1U, flap_pose, bind_pose);
+    if (!flap_palette.success || flap_palette.matrices.size() != 5U ||
+        !(flap_palette.matrices[1][6] < -0.5F) ||
+        !(flap_palette.matrices[2][6] > 0.5F))
+    {
+        std::cerr << "Pigeon flap palette error: " << flap_palette.error << '\n';
+        return fail("left and right wing joints did not animate symmetrically");
+    }
+
+    const auto half_blend = bg3::assets::blend_gltf_animation_poses(
+        mesh, bind_pose, flap_pose, 0.5F);
+    if (!half_blend.success ||
+        !std::isfinite(half_blend.world_matrices[2][6]) ||
+        !std::isfinite(half_blend.world_matrices[3][6]))
+    {
+        return fail("prototype pigeon wing pose could not blend from bind pose");
+    }
+
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -626,6 +764,7 @@ int main()
         test_skin_hierarchy_and_vertex_weights() != 0 ||
         test_animation_clip_import_and_sampling() != 0 ||
         test_bind_pose_and_skinning_palette() != 0 ||
+        test_prototype_pigeon_asset() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
