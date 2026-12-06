@@ -100,6 +100,7 @@ private:
     std::array<VkBuffer, kFramesInFlight> forceVertexBuffers_{};
     std::array<VkDeviceMemory, kFramesInFlight> forceVertexMemories_{};
     std::array<bool, kFramesInFlight> forceVertexMemoryCoherent_{};
+    std::array<void*, kFramesInFlight> forceVertexMapped_{};
     std::array<std::uint32_t, kFramesInFlight> forceVertexCounts_{};
     simulation::AeroTelemetry flightTelemetry_{};
     bool hasFlightTelemetry_ = false;
