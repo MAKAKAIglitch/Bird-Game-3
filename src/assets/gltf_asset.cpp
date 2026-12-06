@@ -1,6 +1,7 @@
 #include "assets/gltf_asset.hpp"
 
 #include "cgltf.h"
+#include "stb_image.h"
 
 #include <algorithm>
 #include <array>
@@ -8,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <limits>
 #include <memory>
@@ -280,6 +282,337 @@ void add_warnings(GltfAssetReport& report)
         report.warnings.emplace_back(
             "Some primitives are not triangle lists, strips, or fans; check renderer support.");
     }
+}
+
+
+constexpr std::size_t kMaximumCompressedTextureBytes = 64U * 1024U * 1024U;
+constexpr std::uint64_t kMaximumTotalCompressedTextureBytes = 256ULL * 1024ULL * 1024ULL;
+constexpr std::uint64_t kMaximumTotalDecodedTextureBytes = 256ULL * 1024ULL * 1024ULL;
+constexpr std::uint32_t kMaximumTextureDimension = 8192U;
+
+bool decode_base64_data_uri(
+    std::string_view uri,
+    std::vector<std::uint8_t>& output,
+    std::string& error)
+{
+    output.clear();
+    const std::size_t comma = uri.find(',');
+    if (!uri.starts_with("data:") || comma == std::string_view::npos ||
+        uri.substr(0, comma).find(";base64") == std::string_view::npos)
+    {
+        error = "Embedded image URI must use a base64 data URI.";
+        return false;
+    }
+
+    const std::string_view payload = uri.substr(comma + 1U);
+    if (payload.empty() || (payload.size() % 4U) != 0U)
+    {
+        error = "Embedded image has invalid base64 padding.";
+        return false;
+    }
+    if (payload.size() > (kMaximumCompressedTextureBytes * 4U / 3U) + 8U)
+    {
+        error = "Embedded image exceeds the 64 MiB compressed texture limit.";
+        return false;
+    }
+
+    const auto decode_character = [](unsigned char value) noexcept -> int
+    {
+        if (value >= 'A' && value <= 'Z') return value - 'A';
+        if (value >= 'a' && value <= 'z') return value - 'a' + 26;
+        if (value >= '0' && value <= '9') return value - '0' + 52;
+        if (value == '+') return 62;
+        if (value == '/') return 63;
+        return -1;
+    };
+
+    output.reserve((payload.size() / 4U) * 3U);
+    std::uint32_t accumulator = 0;
+    int bit_count = 0;
+    bool padding_started = false;
+    std::size_t padding_count = 0;
+
+    for (const char raw_character : payload)
+    {
+        const auto character = static_cast<unsigned char>(raw_character);
+        if (character == '=')
+        {
+            padding_started = true;
+            ++padding_count;
+            if (padding_count > 2U)
+            {
+                error = "Embedded image has invalid base64 padding.";
+                return false;
+            }
+            continue;
+        }
+
+        if (padding_started)
+        {
+            error = "Embedded image has data after base64 padding.";
+            return false;
+        }
+
+        const int decoded = decode_character(character);
+        if (decoded < 0)
+        {
+            error = "Embedded image contains an invalid base64 character.";
+            return false;
+        }
+
+        accumulator = (accumulator << 6U) |
+                      static_cast<std::uint32_t>(decoded);
+        bit_count += 6;
+        if (bit_count >= 8)
+        {
+            bit_count -= 8;
+            output.push_back(static_cast<std::uint8_t>(
+                (accumulator >> static_cast<unsigned int>(bit_count)) & 0xFFU));
+        }
+    }
+
+    const std::size_t expected_padding = payload.ends_with("==") ? 2U
+        : payload.ends_with("=") ? 1U : 0U;
+    if (padding_count != expected_padding ||
+        (padding_count == 1U && (payload.size() % 4U) != 0U) ||
+        output.empty() || output.size() > kMaximumCompressedTextureBytes)
+    {
+        output.clear();
+        error = "Embedded image has invalid or oversized base64 data.";
+        return false;
+    }
+
+    return true;
+}
+
+bool read_gltf_image_payload(
+    const cgltf_image& image,
+    const std::filesystem::path& model_directory,
+    std::vector<std::uint8_t>& bytes,
+    std::string& error)
+{
+    bytes.clear();
+
+    if (image.mime_type != nullptr)
+    {
+        const std::string_view mime_type(image.mime_type);
+        if (mime_type != "image/png" && mime_type != "image/jpeg")
+        {
+            error = "Only PNG and JPEG glTF images are supported by the runtime importer.";
+            return false;
+        }
+    }
+
+    if (image.buffer_view != nullptr)
+    {
+        const std::uint8_t* source =
+            cgltf_buffer_view_data(image.buffer_view);
+        const cgltf_size source_size = image.buffer_view->size;
+        if (source == nullptr || source_size == 0 ||
+            source_size > kMaximumCompressedTextureBytes)
+        {
+            error = "Embedded image buffer view is empty or exceeds 64 MiB.";
+            return false;
+        }
+        bytes.assign(source, source + source_size);
+        return true;
+    }
+
+    if (image.uri == nullptr)
+    {
+        error = "glTF image has neither a URI nor an embedded buffer view.";
+        return false;
+    }
+
+    const std::string_view uri(image.uri);
+    if (uri.starts_with("data:"))
+    {
+        return decode_base64_data_uri(uri, bytes, error);
+    }
+
+    bool embedded = false;
+    std::uintmax_t resource_size = 0;
+    if (!validate_local_resource_uri(
+            image.uri,
+            model_directory,
+            "Image",
+            embedded,
+            resource_size,
+            error))
+    {
+        return false;
+    }
+
+    if (embedded || resource_size == 0 ||
+        resource_size > kMaximumCompressedTextureBytes)
+    {
+        error = "External image is empty or exceeds the 64 MiB compressed texture limit.";
+        return false;
+    }
+
+    std::string decoded_uri;
+    if (!percent_decode_uri(uri, decoded_uri))
+    {
+        error = "Image has an invalid percent-encoded URI.";
+        return false;
+    }
+
+    std::error_code file_error;
+    const std::filesystem::path root =
+        std::filesystem::canonical(model_directory, file_error);
+    if (file_error)
+    {
+        error = "Cannot resolve model directory for image loading: " +
+                file_error.message();
+        return false;
+    }
+    const std::filesystem::path resolved =
+        std::filesystem::canonical(root / std::filesystem::u8path(decoded_uri),
+                                    file_error);
+    if (file_error || !path_is_within(root, resolved))
+    {
+        error = "Image path could not be safely resolved inside the model directory.";
+        return false;
+    }
+
+    std::ifstream file(resolved, std::ios::binary | std::ios::ate);
+    if (!file)
+    {
+        error = "Could not open glTF image file.";
+        return false;
+    }
+
+    const std::streamsize size = file.tellg();
+    if (size <= 0 ||
+        static_cast<std::uintmax_t>(size) > kMaximumCompressedTextureBytes)
+    {
+        error = "External image file is empty or exceeds the 64 MiB compressed texture limit.";
+        return false;
+    }
+
+    bytes.resize(static_cast<std::size_t>(size));
+    file.seekg(0, std::ios::beg);
+    if (!file.read(reinterpret_cast<char*>(bytes.data()), size))
+    {
+        bytes.clear();
+        error = "Could not read the complete glTF image file.";
+        return false;
+    }
+
+    return true;
+}
+
+bool decode_gltf_texture(
+    const cgltf_texture& texture,
+    const std::filesystem::path& model_directory,
+    GltfMeshTexture& output,
+    std::uint64_t& total_compressed_bytes,
+    std::uint64_t& total_decoded_bytes,
+    std::string& error)
+{
+    if (texture.image == nullptr)
+    {
+        if (texture.has_basisu || texture.has_webp)
+        {
+            error = "Basis Universal and WebP glTF textures are not supported yet.";
+        }
+        else
+        {
+            error = "glTF texture does not reference a supported image.";
+        }
+        return false;
+    }
+
+    std::vector<std::uint8_t> compressed;
+    if (!read_gltf_image_payload(
+            *texture.image, model_directory, compressed, error))
+    {
+        return false;
+    }
+
+    if (compressed.size() >
+        kMaximumTotalCompressedTextureBytes - total_compressed_bytes)
+    {
+        error = "The active model exceeds the 256 MiB total compressed texture limit.";
+        return false;
+    }
+    total_compressed_bytes += compressed.size();
+
+    if (compressed.size() > static_cast<std::size_t>(
+            std::numeric_limits<int>::max()))
+    {
+        error = "Compressed image is too large for the image decoder.";
+        return false;
+    }
+
+    int width = 0;
+    int height = 0;
+    int source_channels = 0;
+    if (stbi_info_from_memory(
+            compressed.data(),
+            static_cast<int>(compressed.size()),
+            &width,
+            &height,
+            &source_channels) == 0 ||
+        width <= 0 || height <= 0 ||
+        static_cast<std::uint32_t>(width) > kMaximumTextureDimension ||
+        static_cast<std::uint32_t>(height) > kMaximumTextureDimension)
+    {
+        error = std::string("Image dimensions are invalid or exceed 8192: ") +
+                stbi_failure_reason();
+        return false;
+    }
+
+    const std::uint64_t decoded_size =
+        static_cast<std::uint64_t>(width) *
+        static_cast<std::uint64_t>(height) * 4ULL;
+    if (decoded_size > kMaximumTotalDecodedTextureBytes - total_decoded_bytes)
+    {
+        error = "The active model exceeds the 256 MiB total decoded texture limit.";
+        return false;
+    }
+
+    stbi_uc* decoded = stbi_load_from_memory(
+        compressed.data(),
+        static_cast<int>(compressed.size()),
+        &width,
+        &height,
+        &source_channels,
+        STBI_rgb_alpha);
+    if (decoded == nullptr)
+    {
+        error = std::string("PNG/JPEG decoding failed: ") + stbi_failure_reason();
+        return false;
+    }
+
+    output.width = static_cast<std::uint32_t>(width);
+    output.height = static_cast<std::uint32_t>(height);
+    output.pixels.assign(decoded, decoded + static_cast<std::size_t>(decoded_size));
+    stbi_image_free(decoded);
+    total_decoded_bytes += decoded_size;
+
+    if (texture.sampler != nullptr)
+    {
+        const cgltf_sampler& sampler = *texture.sampler;
+        if (sampler.min_filter != cgltf_filter_type_undefined)
+        {
+            output.min_filter = static_cast<std::int32_t>(sampler.min_filter);
+        }
+        if (sampler.mag_filter != cgltf_filter_type_undefined)
+        {
+            output.mag_filter = static_cast<std::int32_t>(sampler.mag_filter);
+        }
+        if (sampler.wrap_s != cgltf_wrap_mode_repeat)
+        {
+            output.wrap_s = static_cast<std::int32_t>(sampler.wrap_s);
+        }
+        if (sampler.wrap_t != cgltf_wrap_mode_repeat)
+        {
+            output.wrap_t = static_cast<std::int32_t>(sampler.wrap_t);
+        }
+    }
+
+    return true;
 }
 } // namespace
 
