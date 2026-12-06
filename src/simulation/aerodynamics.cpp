@@ -80,7 +80,15 @@ bool valid_parameters(const FlightParameters& p) noexcept
            p.moment_of_inertia_kg_m2.z > 0.0 &&
            finite(p.control_torque_nm) &&
            std::isfinite(p.angular_damping_nm_per_rad_s) &&
-           p.angular_damping_nm_per_rad_s >= 0.0;
+           p.angular_damping_nm_per_rad_s >= 0.0 &&
+           std::isfinite(p.ground_clearance_m) && p.ground_clearance_m > 0.0 &&
+           std::isfinite(p.minimum_takeoff_speed_mps) &&
+           p.minimum_takeoff_speed_mps >= 0.0 &&
+           std::isfinite(p.minimum_takeoff_wingbeat) &&
+           p.minimum_takeoff_wingbeat >= 0.0 &&
+           p.minimum_takeoff_wingbeat <= 1.0 &&
+           std::isfinite(p.ground_roll_resistance_mps2) &&
+           p.ground_roll_resistance_mps2 >= 0.0;
 }
 
 void make_body_basis(const EulerAngles& angles, Vec3& forward, Vec3& right, Vec3& up) noexcept
@@ -138,6 +146,7 @@ bool evaluate_flight_forces(
     telemetry = {};
     if (!finite(state) || !valid_parameters(parameters) ||
         !finite(environment.wind_velocity_mps) || !finite(environment.gravity_mps2) ||
+        (environment.ground_plane_enabled && !std::isfinite(environment.ground_height_m)) ||
         !std::isfinite(environment.air_density_kg_m3) || environment.air_density_kg_m3 <= 0.0 ||
         !std::isfinite(control.wingbeat) || !std::isfinite(control.pitch) ||
         !std::isfinite(control.roll) || !std::isfinite(control.yaw))
@@ -226,6 +235,49 @@ bool step_flight(
         next_state.velocity_mps, multiply(acceleration, delta_time_s));
     next_state.position_m = add(
         next_state.position_m, multiply(next_state.velocity_mps, delta_time_s));
+
+    if (environment.ground_plane_enabled)
+    {
+        const double contact_height =
+            environment.ground_height_m + parameters.ground_clearance_m;
+        if (state.grounded)
+        {
+            const bool can_take_off =
+                control.wingbeat >= parameters.minimum_takeoff_wingbeat &&
+                forces.airspeed_mps >= parameters.minimum_takeoff_speed_mps &&
+                forces.total_force_n.z > 0.0;
+            if (can_take_off)
+            {
+                next_state.grounded = false;
+            }
+            else
+            {
+                next_state.grounded = true;
+                next_state.position_m.z = contact_height;
+                next_state.velocity_mps.z = 0.0;
+
+                const double horizontal_speed = std::hypot(
+                    next_state.velocity_mps.x, next_state.velocity_mps.y);
+                if (horizontal_speed > kEpsilon)
+                {
+                    const double remaining_speed = std::max(
+                        0.0,
+                        horizontal_speed -
+                            parameters.ground_roll_resistance_mps2 * delta_time_s);
+                    const double speed_scale = remaining_speed / horizontal_speed;
+                    next_state.velocity_mps.x *= speed_scale;
+                    next_state.velocity_mps.y *= speed_scale;
+                }
+            }
+        }
+        else if (next_state.position_m.z <= contact_height &&
+                 next_state.velocity_mps.z <= 0.0)
+        {
+            next_state.grounded = true;
+            next_state.position_m.z = contact_height;
+            next_state.velocity_mps.z = 0.0;
+        }
+    }
 
     const Vec3 angular_torque{
         clamp_control(control.pitch, -1.0, 1.0) * parameters.control_torque_nm.x,
