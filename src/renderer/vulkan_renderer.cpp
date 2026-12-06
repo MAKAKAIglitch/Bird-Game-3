@@ -3577,7 +3577,6 @@ bool VulkanRenderer::record_command_buffer(
             const assets::GltfMeshPrimitive& primitive =
                 meshPrimitives_[primitiveIndex];
             if (primitive.material_index >= meshMaterialDescriptorSets_.size() ||
-                primitiveIndex >= meshSkinningDescriptorSets_.size() * 4096U ||
                 primitiveIndex >= meshSkinPaletteDynamicOffsets_.size())
             
             {
@@ -3902,12 +3901,66 @@ void VulkanRenderer::cleanup_gpu_mesh_texture(
     texture.valid = false;
 }
 
+void VulkanRenderer::cleanup_mesh_skinning_resources() noexcept
+{
+    if (device_ == VK_NULL_HANDLE)
+    {
+        meshSkinningDescriptorSets_.fill(VK_NULL_HANDLE);
+        meshSkinPaletteBuffers_.fill(VK_NULL_HANDLE);
+        meshSkinPaletteMemories_.fill(VK_NULL_HANDLE);
+        meshSkinPaletteMapped_.fill(nullptr);
+        meshSkinPaletteMemoryCoherent_.fill(false);
+        meshSkinPaletteStride_ = 0;
+        meshSkinPaletteBufferSize_ = 0;
+        meshSkinPaletteDynamicOffsets_.clear();
+        meshSkinPaletteJointCounts_.clear();
+        meshSkinPalettes_.clear();
+        return;
+    }
+
+    if (meshSkinningDescriptorPool_ != VK_NULL_HANDLE)
+    {
+        vkDestroyDescriptorPool(device_, meshSkinningDescriptorPool_, nullptr);
+        meshSkinningDescriptorPool_ = VK_NULL_HANDLE;
+    }
+    meshSkinningDescriptorSets_.fill(VK_NULL_HANDLE);
+
+    for (std::uint32_t frame = 0; frame < kFramesInFlight; ++frame)
+    {
+        if (meshSkinPaletteMapped_[frame] != nullptr &&
+            meshSkinPaletteMemories_[frame] != VK_NULL_HANDLE)
+        {
+            vkUnmapMemory(device_, meshSkinPaletteMemories_[frame]);
+            meshSkinPaletteMapped_[frame] = nullptr;
+        }
+        if (meshSkinPaletteBuffers_[frame] != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(device_, meshSkinPaletteBuffers_[frame], nullptr);
+            meshSkinPaletteBuffers_[frame] = VK_NULL_HANDLE;
+        }
+        if (meshSkinPaletteMemories_[frame] != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device_, meshSkinPaletteMemories_[frame], nullptr);
+            meshSkinPaletteMemories_[frame] = VK_NULL_HANDLE;
+        }
+        meshSkinPaletteMemoryCoherent_[frame] = false;
+    }
+
+    meshSkinPaletteStride_ = 0;
+    meshSkinPaletteBufferSize_ = 0;
+    meshSkinPaletteDynamicOffsets_.clear();
+    meshSkinPaletteJointCounts_.clear();
+    meshSkinPalettes_.clear();
+}
+
 void VulkanRenderer::cleanup_static_mesh() noexcept
 {
     if (device_ == VK_NULL_HANDLE)
     {
         return;
     }
+
+    cleanup_mesh_skinning_resources();
 
     if (meshDescriptorPool_ != VK_NULL_HANDLE)
     {
@@ -4322,6 +4375,12 @@ void VulkanRenderer::cleanup() noexcept
         cleanup_static_mesh();
         cleanup_debug_geometry();
         cleanup_swapchain();
+        if (meshSkinningDescriptorSetLayout_ != VK_NULL_HANDLE)
+        {
+            vkDestroyDescriptorSetLayout(
+                device_, meshSkinningDescriptorSetLayout_, nullptr);
+            meshSkinningDescriptorSetLayout_ = VK_NULL_HANDLE;
+        }
         if (meshDescriptorSetLayout_ != VK_NULL_HANDLE)
         {
             vkDestroyDescriptorSetLayout(
