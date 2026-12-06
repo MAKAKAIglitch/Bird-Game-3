@@ -2,6 +2,13 @@
 
 namespace bg3::simulation
 {
+enum class FlightContactEvent : unsigned char
+{
+    none,
+    takeoff,
+    landing
+};
+
 // All values use SI units: metres, seconds, kilograms, newtons and radians.
 struct Vec3
 {
@@ -24,6 +31,7 @@ struct FlightState
     EulerAngles orientation{};
     // x = pitch rate, y = roll rate, z = yaw rate.
     Vec3 angular_velocity_rad_s{};
+    bool grounded = false;
 };
 
 struct FlightControl
@@ -41,6 +49,9 @@ struct FlightEnvironment
     Vec3 wind_velocity_mps{};
     Vec3 gravity_mps2{0.0, 0.0, -9.80665};
     double air_density_kg_m3 = 1.225;
+    // Optional infinite horizontal ground plane used by the flight sandbox.
+    bool ground_plane_enabled = false;
+    double ground_height_m = 0.0;
 };
 
 // Starter tuning values for a small bird. They are not claimed species
@@ -62,6 +73,10 @@ struct FlightParameters
     Vec3 moment_of_inertia_kg_m2{0.012, 0.018, 0.020};
     Vec3 control_torque_nm{0.60, 0.90, 0.25};
     double angular_damping_nm_per_rad_s = 0.035;
+    double ground_clearance_m = 0.25;
+    double minimum_takeoff_speed_mps = 10.0;
+    double minimum_takeoff_wingbeat = 0.1;
+    double ground_roll_resistance_mps2 = 0.35;
 };
 
 struct AeroTelemetry
