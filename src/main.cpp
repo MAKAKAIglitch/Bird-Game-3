@@ -226,9 +226,7 @@ int run_application(const std::filesystem::path* model_path)
             if (model_path == nullptr)
             {
                 std::cout << "Rendering the Bird Game 3 flight sandbox with the "
-                             "procedural wireframe bird.\n"
-                             "Flight: start grounded; hold Space to accelerate and take off. "
-                             "Arrows pitch/bank, Q/E yaw.\n";
+                             "procedural wireframe bird.\n";
             }
             else
             {
@@ -243,7 +241,9 @@ int run_application(const std::filesystem::path* model_path)
                           << ", landing=" << describe_animation_clip(loaded_model, animation_clips.landing)
                           << '\n';
             }
-            std::cout << "Model loading: birdgame --model path/to/bird.glb\n"
+            std::cout << "Flight: start grounded; hold Space to accelerate and take off. "
+                         "Arrows pitch/bank, Q/E yaw.\n"
+                         "Model loading: birdgame --model path/to/bird.glb\n"
                          "Camera: WASD move, R/F vertical, Shift boost, "
                          "hold right mouse to look, Escape releases mouse. "
                          "V toggles aerodynamic force vectors.\n";
