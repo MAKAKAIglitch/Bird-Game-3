@@ -899,9 +899,9 @@ int test_semantic_flight_animation_crossfades()
     pose = one_shot_animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::takeoff,
         0.10, 0.0, 0.0);
-    if (!pose.success)
+    if (!pose.success || one_shot_animator.one_shot_finished())
     {
-        return fail("takeoff clip did not begin playing");
+        return fail("takeoff clip should still be active near its start");
     }
     for (int step = 0; step < 8; ++step)
     {
@@ -915,9 +915,11 @@ int test_semantic_flight_animation_crossfades()
     }
     const auto takeoff_endpoint =
         bg3::assets::sample_gltf_animation(mesh, clips.takeoff, 1.0F, false);
-    if (!pose.success || !takeoff_endpoint.success || !same_pose(pose, takeoff_endpoint))
+    if (!pose.success || !takeoff_endpoint.success ||
+        !same_pose(pose, takeoff_endpoint) ||
+        !one_shot_animator.one_shot_finished())
     {
-        return fail("takeoff clip did not hold its final one-shot pose");
+        return fail("takeoff clip did not report completion at its final one-shot pose");
     }
     const auto held_takeoff = one_shot_animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::takeoff,
@@ -939,9 +941,11 @@ int test_semantic_flight_animation_crossfades()
     }
     const auto landing_endpoint =
         bg3::assets::sample_gltf_animation(mesh, clips.landing, 1.0F, false);
-    if (!pose.success || !landing_endpoint.success || !same_pose(pose, landing_endpoint))
+    if (!pose.success || !landing_endpoint.success ||
+        !same_pose(pose, landing_endpoint) ||
+        !landing_animator.one_shot_finished())
     {
-        return fail("landing clip did not hold its final one-shot pose");
+        return fail("landing clip did not report completion at its final one-shot pose");
     }
 
     bg3::assets::GltfFlightAnimationClips without_landing = clips;
