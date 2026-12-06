@@ -11,7 +11,9 @@ enum class FlightAnimationState : std::uint8_t
     idle,
     flapping,
     gliding,
-    stalled
+    stalled,
+    takeoff,
+    landing
 };
 
 // Chooses a semantic animation state from aerodynamic telemetry and the
@@ -22,7 +24,10 @@ class FlightAnimationStateController
 public:
     [[nodiscard]] FlightAnimationState update(
         const AeroTelemetry& telemetry,
-        double wingbeat_amount) noexcept;
+        double wingbeat_amount,
+        bool grounded = false,
+        FlightContactEvent contact_event = FlightContactEvent::none,
+        bool one_shot_finished = true) noexcept;
 
     [[nodiscard]] FlightAnimationState state() const noexcept;
     void reset() noexcept;
