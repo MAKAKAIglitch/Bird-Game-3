@@ -51,10 +51,14 @@ inline TwoBoneLegPose solve_two_bone_leg_ik(
                  std::abs(upper_leg_length_m - lower_leg_length_m) + kMinimumReach);
     const double maximum_reach =
         upper_leg_length_m + lower_leg_length_m - kMinimumReach;
+    if (!std::isfinite(maximum_reach) || maximum_reach <= minimum_reach)
+    {
+        return result;
+    }
     const double requested_reach = std::hypot(target.x_m, target.z_m);
     const double solved_reach = std::clamp(
         requested_reach, minimum_reach, maximum_reach);
-    if (!std::isfinite(solved_reach) || maximum_reach <= minimum_reach)
+    if (!std::isfinite(solved_reach))
     {
         return result;
     }
