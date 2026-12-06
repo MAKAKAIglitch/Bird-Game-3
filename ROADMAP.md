@@ -30,7 +30,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Add an initial angle-of-attack and post-stall response.
 - [x] Add pitch, roll, and yaw control torques with angular damping.
 - [x] Add deterministic tests for the force model and integration step.
-- [ ] Add a fixed-step simulation clock to the application loop.
+- [x] Add a reusable fixed-step clock with a bounded catch-up budget and backlog reporting.
+- [ ] Connect the fixed-step clock to the application loop and flight controls.
 - [ ] Add debug visualization of aerodynamic forces.
 - [ ] Capture baseline CPU timings on documented hardware.
 - [ ] Connect the model to a controllable test bird in the rendered scene.
@@ -72,4 +73,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Finish the renderer bootstrap with validation layers, debug geometry, and camera controls. In parallel, keep the aerodynamic module independently testable. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Finish the renderer bootstrap with validation layers, debug geometry, and camera controls. In parallel, connect the fixed-step clock and aerodynamic module to a controllable flight sandbox. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
