@@ -56,6 +56,7 @@ public:
         double wingbeat_phase_rad,
         double wingbeat_amount);
 
+    [[nodiscard]] bool one_shot_finished() const noexcept;
     void reset() noexcept;
 
 private:
@@ -65,6 +66,7 @@ private:
     GltfAnimationPoseResult current_pose_{};
     double transition_elapsed_s_ = 0.0;
     double clip_elapsed_s_ = 0.0;
+    bool one_shot_finished_ = false;
     bool initialized_ = false;
 };
 } // namespace bg3::assets
