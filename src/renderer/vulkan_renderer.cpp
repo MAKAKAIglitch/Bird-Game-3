@@ -1745,6 +1745,15 @@ bool VulkanRenderer::upload_mesh_texture(
         return false;
     }
 
+    VkPhysicalDeviceProperties deviceProperties{};
+    vkGetPhysicalDeviceProperties(physicalDevice_, &deviceProperties);
+    if (source.width > deviceProperties.limits.maxImageDimension2D ||
+        source.height > deviceProperties.limits.maxImageDimension2D)
+    {
+        std::cerr << "glTF texture exceeds the selected GPU's maximum 2D image dimension.\n";
+        return false;
+    }
+
     const std::uint64_t expectedBytes =
         static_cast<std::uint64_t>(source.width) *
         static_cast<std::uint64_t>(source.height) * 4ULL;
@@ -1758,11 +1767,18 @@ bool VulkanRenderer::upload_mesh_texture(
     VkFormatProperties formatProperties{};
     vkGetPhysicalDeviceFormatProperties(
         physicalDevice_, format, &formatProperties);
-    if ((formatProperties.optimalTilingFeatures &
-         VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) == 0)
+    const VkFormatFeatureFlags formatFeatures =
+        formatProperties.optimalTilingFeatures;
+    if ((formatFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) == 0)
     {
         std::cerr << "The selected GPU does not support sampling the requested RGBA8 texture format.\n";
         return false;
+    }
+    const bool linearFilteringSupported =
+        (formatFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
+    if (!linearFilteringSupported)
+    {
+        std::cerr << "GPU texture format lacks linear filtering; nearest filtering will be used.\n";
     }
 
     VkBuffer stagingBuffer = VK_NULL_HANDLE;
@@ -2094,8 +2110,15 @@ bool VulkanRenderer::upload_mesh_texture(
         return false;
     }
 
-    const auto to_filter = [](std::int32_t filter) noexcept
+    const auto to_filter = [linearFilteringSupported](
+        std::int32_t filter) noexcept
     {
+        const bool requestsLinear =
+            filter == 9729 || filter == 9985 || filter == 9987;
+        if (requestsLinear && !linearFilteringSupported)
+        {
+            return VK_FILTER_NEAREST;
+        }
         return filter == 9728 || filter == 9984 || filter == 9986
             ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
     };
