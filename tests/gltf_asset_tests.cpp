@@ -804,7 +804,8 @@ int test_prototype_pigeon_asset()
         const auto& q = ik_pose.local_rotations[node];
         if (!std::isfinite(q[0]) || !std::isfinite(q[1]) ||
             !std::isfinite(q[2]) || !std::isfinite(q[3]) ||
-            !std::isfinite(ik_pose.world_matrices[node][14]))
+            !std::isfinite(ik_pose.world_matrices[node][14]) ||
+            std::abs(q[1]) < 1.0e-5F)
         {
             return fail("procedural knee/ankle IK generated a non-finite transform");
         }
