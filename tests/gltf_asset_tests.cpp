@@ -457,7 +457,7 @@ int test_bind_pose_and_skinning_palette()
     palette = bg3::assets::build_gltf_skinning_palette(mesh, 0, pose);
     if (!palette.success)
     {
-        std::cerr << "Animated mesh-node palette error: " << palette.error << '\\n';
+        std::cerr << "Animated mesh-node palette error: " << palette.error << '\n';
         return fail("palette evaluation failed after an independent mesh-node pose change");
     }
     for (std::size_t index = 0; index < 16; ++index)
