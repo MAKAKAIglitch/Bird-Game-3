@@ -1471,7 +1471,7 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
 
     if (forceVertexMapped_[frame_index] == nullptr)
     {
-        std::cerr << "Aerodynamic debug vertex memory is not mapped.\\n";
+        std::cerr << "Aerodynamic debug vertex memory is not mapped.\n";
         return false;
     }
 
@@ -1493,7 +1493,7 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
         if (result != VK_SUCCESS)
         {
             std::cerr << "Flushing aerodynamic debug vertex memory failed with VkResult "
-                      << result << '\\n';
+                      << result << '\n';
             return false;
         }
     }
