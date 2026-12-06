@@ -382,6 +382,89 @@ int test_animation_clip_import_and_sampling()
     return 0;
 }
 
+int test_bind_pose_and_skinning_palette()
+{
+    using Matrix = std::array<float, 16>;
+    constexpr Matrix identity{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+
+    bg3::assets::GltfMeshData mesh{};
+    mesh.rig_nodes.resize(2);
+    mesh.rig_nodes[0].local_matrix = identity;
+    mesh.rig_nodes[0].local_matrix[12] = 3.0F;
+    mesh.rig_nodes[1].parent_index = 0;
+    mesh.rig_nodes[1].local_matrix = identity;
+
+    bg3::assets::GltfMeshSkin skin{};
+    skin.joint_node_indices = {1};
+    skin.inverse_bind_matrices = {identity};
+    mesh.skins.push_back(skin);
+
+    bg3::assets::GltfMeshPrimitive primitive{};
+    primitive.skin_index = 0;
+    primitive.mesh_node_index = 0;
+    mesh.primitives.push_back(primitive);
+
+    const auto close = [](float left, float right)
+    {
+        return std::abs(left - right) <= 1.0e-5F;
+    };
+
+    auto pose = bg3::assets::build_gltf_bind_pose(mesh);
+    if (!pose.success || pose.world_matrices.size() != 2 ||
+        !close(pose.world_matrices[0][12], 3.0F) ||
+        !close(pose.world_matrices[1][12], 3.0F))
+    {
+        std::cerr << "Bind pose error: " << pose.error << '\n';
+        return fail("bind-pose hierarchy composition is incorrect");
+    }
+
+    auto palette = bg3::assets::build_gltf_skinning_palette(mesh, 0, pose);
+    if (!palette.success || palette.matrices.size() != 1)
+    {
+        std::cerr << "Bind palette error: " << palette.error << '\n';
+        return fail("bind-pose skinning palette could not be built");
+    }
+    const Matrix& bind_matrix = palette.matrices[0];
+    for (std::size_t index = 0; index < 16; ++index)
+    {
+        if (!close(bind_matrix[index], identity[index]))
+        {
+            return fail("bind-pose skinning palette is not identity");
+        }
+    }
+
+    pose.world_matrices[1][13] += 2.0F;
+    palette = bg3::assets::build_gltf_skinning_palette(mesh, 0, pose);
+    if (!palette.success ||
+        !close(palette.matrices[0][12], 0.0F) ||
+        !close(palette.matrices[0][13], 2.0F) ||
+        !close(palette.matrices[0][14], 0.0F))
+    {
+        std::cerr << "Animated palette error: " << palette.error << '\n';
+        return fail("animated joint displacement was not reflected in the skinning palette");
+    }
+
+    mesh.rig_nodes[0].local_matrix[0] = 0.0F;
+    const auto singular_pose = bg3::assets::build_gltf_bind_pose(mesh);
+    if (!singular_pose.success)
+    {
+        return fail("a finite but singular node transform should remain a valid pose");
+    }
+    palette = bg3::assets::build_gltf_skinning_palette(
+        mesh, 0, singular_pose);
+    if (palette.success || palette.error.empty())
+    {
+        return fail("singular mesh-node transforms were not rejected for skinning");
+    }
+
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -424,6 +507,7 @@ int main()
         test_material_factors_and_embedded_texture() != 0 ||
         test_skin_hierarchy_and_vertex_weights() != 0 ||
         test_animation_clip_import_and_sampling() != 0 ||
+        test_bind_pose_and_skinning_palette() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
