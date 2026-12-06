@@ -49,6 +49,7 @@ public:
     // rendered pose. Flap playback is phase-locked to the flight simulation;
     // idle/glide/stall clips loop, while takeoff/landing play once and hold
     // their final pose. Missing clips resolve to bind pose.
+    // Ground-walk playback scales with speed relative to 1 m/s (capped at 3x).
     // Delta time is clamped to 0.1 seconds to bound transition jumps.
     [[nodiscard]] GltfAnimationPoseResult update(
         const GltfMeshData& mesh,
@@ -56,7 +57,8 @@ public:
         GltfFlightAnimationRole role,
         double delta_time_s,
         double wingbeat_phase_rad,
-        double wingbeat_amount);
+        double wingbeat_amount,
+        double ground_speed_mps = 1.0);
 
     [[nodiscard]] bool one_shot_finished() const noexcept;
     void reset() noexcept;
