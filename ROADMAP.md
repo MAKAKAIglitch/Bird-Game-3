@@ -99,4 +99,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then validate ground contact and all six prototype clips visually on Vulkan, and refine the pigeon into a detailed model. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then validate ground contact, ground taxi controls, and all seven prototype clips visually on Vulkan, and refine the pigeon into a detailed model. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
