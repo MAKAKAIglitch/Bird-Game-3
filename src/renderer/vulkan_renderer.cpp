@@ -1922,8 +1922,8 @@ void VulkanRenderer::set_bird_state(const simulation::FlightState& state) noexce
 
     constexpr double birdScale = 0.14;
     const double forwardX = cp * cy * birdScale;
-    const double forwardY = cp * sy;
-    const double forwardZ = sp;
+    const double forwardY = cp * sy * birdScale;
+    const double forwardZ = sp * birdScale;
 
     const double unrolledRightX = -sy;
     const double unrolledRightY = cy;
