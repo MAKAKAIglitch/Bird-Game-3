@@ -32,7 +32,7 @@ The prototype calculates:
 
 The lift coefficient rises approximately linearly with angle of attack until the configured stall angle. Beyond it, the initial model applies a simple post-stall falloff and marks the telemetry as stalled. This is a tunable gameplay approximation, not CFD or a validated biological model of a particular bird species.
 
-Pitch, roll, and yaw inputs apply configurable control torques against simple angular damping. Linear movement uses semi-implicit Euler integration. The caller owns the simulation clock and should call the step function at a fixed frequency; 120 Hz is the initial target. Steps over 0.1 seconds are rejected.
+Pitch, roll, and yaw inputs apply configurable control torques against simple angular damping. Linear movement uses semi-implicit Euler integration. The `FixedStepClock` in `src/simulation/fixed_step_clock.*` accumulates variable frame time and calls a simulation callback at a fixed frequency; 120 Hz is the initial target. It caps catch-up work to avoid a spiral of death, reports discarded time, and exposes an interpolation alpha for rendering. The application loop is not connected to this clock yet. Individual flight steps over 0.1 seconds are rejected.
 
 ## Current limitations
 
@@ -40,10 +40,11 @@ Pitch, roll, and yaw inputs apply configurable control torques against simple an
 - There is no dynamic stall, unsteady airflow, vortex wake, feather deformation, or articulated wing simulation yet.
 - Starter parameters are tuning defaults, not measured species data. Each species needs a calibrated profile.
 - The scalar implementation is the correctness reference. SIMD kernels have not been added yet; CPU feature detection already exists in `src/platform`.
+- The fixed-step accumulator has not yet been connected to the interactive application loop.
 - The model is not yet connected to a player controller, Jolt body, camera, or rendered bird in the Vulkan window.
 
 ## Validation
 
 The aerodynamic test executable checks gravity, positive lift, drag direction, wind-relative airspeed, wingbeat thrust, fixed-step integration, control torque, stall detection, and rejection of invalid input. CTest exposes these checks as `birdgame_aerodynamics_tests`.
 
-The next steps are a fixed-step simulation clock, species-specific parameter profiles, force debug visualization, and a simple controllable flight sandbox.
+The next steps are application-loop integration, species-specific parameter profiles, force debug visualization, and a simple controllable flight sandbox.
