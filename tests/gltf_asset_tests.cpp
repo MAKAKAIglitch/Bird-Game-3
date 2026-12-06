@@ -741,20 +741,41 @@ int test_semantic_flight_animation_crossfades()
 
     bg3::assets::GltfAnimationClip glide_clip = mesh.animations[0];
     glide_clip.name = "pigeon_glide_loop";
+    for (bg3::assets::GltfAnimationChannel& channel : glide_clip.channels)
+    {
+        if (channel.path == bg3::assets::GltfAnimationPath::rotation &&
+            channel.components == 4U)
+        {
+            for (std::size_t key = 0; key < channel.values.size() / 4U; ++key)
+            {
+                channel.values[key * 4U + 0U] = 0.0F;
+                channel.values[key * 4U + 1U] = 0.0F;
+                channel.values[key * 4U + 2U] = 0.38268343F;
+                channel.values[key * 4U + 3U] = 0.92387953F;
+            }
+        }
+    }
     mesh.animations.push_back(glide_clip);
 
     bg3::assets::GltfAnimationClip stall_clip = glide_clip;
     stall_clip.name = "pigeon_stall_loop";
     mesh.animations.push_back(stall_clip);
 
+    bg3::assets::GltfAnimationClip takeoff_clip = glide_clip;
+    takeoff_clip.name = "pigeon_takeoff";
+    mesh.animations.push_back(takeoff_clip);
+
+    bg3::assets::GltfAnimationClip landing_clip = glide_clip;
+    landing_clip.name = "pigeon_landing";
+    mesh.animations.push_back(landing_clip);
+
     const bg3::assets::GltfFlightAnimationClips clips =
         bg3::assets::discover_gltf_flight_animation_clips(mesh);
     if (clips.flap != 0U || clips.glide != 1U || clips.stall != 2U ||
-        clips.idle != bg3::assets::kNoGltfAnimation ||
-        clips.takeoff != bg3::assets::kNoGltfAnimation ||
-        clips.landing != bg3::assets::kNoGltfAnimation)
+        clips.takeoff != 3U || clips.landing != 4U ||
+        clips.idle != bg3::assets::kNoGltfAnimation)
     {
-        return fail("semantic clip discovery did not match named clips or missing roles");
+        return fail("semantic clip discovery did not match prefixed clip names");
     }
 
     const auto bind_pose = bg3::assets::build_gltf_bind_pose(mesh);
@@ -861,14 +882,24 @@ int test_semantic_flight_animation_crossfades()
         return fail("flap state did not cross-fade from the previous glide pose");
     }
 
-    pose = animator.update(
+    bg3::assets::GltfFlightAnimationClips without_landing = clips;
+    without_landing.landing = bg3::assets::kNoGltfAnimation;
+    bg3::assets::GltfFlightAnimator missing_clip_animator(without_landing);
+    pose = missing_clip_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::flap,
+        0.10, 3.14159265358979323846, 1.0);
+    if (!pose.success)
+    {
+        return fail("missing-clip fallback test could not initialize the flap pose");
+    }
+    pose = missing_clip_animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
         0.10, 0.0, 0.0);
     if (!pose.success)
     {
         return fail("a missing landing clip should fall back to bind pose");
     }
-    pose = animator.update(
+    pose = missing_clip_animator.update(
         mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::landing,
         0.10, 0.0, 0.0);
     if (!pose.success)
