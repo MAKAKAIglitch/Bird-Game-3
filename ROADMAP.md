@@ -84,4 +84,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Run Debug builds with Vulkan validation layers and verify the debug scene on Windows and Linux. In parallel, connect the fixed-step clock and aerodynamic module to a controllable flight sandbox, then verify the static glTF mesh pipeline and continue with runtime materials/textures. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. After that, extend the material pipeline with normal/occlusion/emissive maps and mipmaps, then import and rig the first detailed pigeon. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
