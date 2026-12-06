@@ -77,14 +77,6 @@ int test_load_active_scene_triangle()
     {
         return fail("runtime triangle geometry counts or indices are incorrect");
     }
-    if (joint_influence_counts[5] == 0U ||
-        joint_influence_counts[6] == 0U ||
-        mesh.rig_nodes[7].name != "left_leg_joint" ||
-        mesh.rig_nodes[8].name != "right_leg_joint")
-    {
-        return fail("both leg joints must exist and influence their leg geometry");
-    }
-
     const auto close = [](float left, float right)
     {
         return std::abs(left - right) <= 1.0e-5F;
@@ -678,6 +670,13 @@ int test_prototype_pigeon_asset()
             return fail("prototype pigeon vertex weights are not normalized");
         }
     }
+    if (joint_influence_counts[5] == 0U ||
+        joint_influence_counts[6] == 0U ||
+        mesh.rig_nodes[7].name != "left_leg_joint" ||
+        mesh.rig_nodes[8].name != "right_leg_joint")
+    {
+        return fail("both leg joints must exist and influence their leg geometry");
+    }
 
     const auto close = [](float left, float right)
     {
@@ -754,8 +753,8 @@ int test_prototype_pigeon_asset()
         mesh, 4U, walk_pose, bind_pose);
     if (!walk_pose.success || !walk_palette.success ||
         walk_palette.matrices.size() != 7U ||
-        !(std::abs(walk_palette.matrices[5][1]) > 0.2F) ||
-        !(std::abs(walk_palette.matrices[6][1]) > 0.2F) ||
+        !(std::abs(walk_palette.matrices[5][2]) > 0.2F) ||
+        !(std::abs(walk_palette.matrices[6][2]) > 0.2F) ||
         !(walk_palette.matrices[5][1] * walk_palette.matrices[6][1] < 0.0F))
     {
         return fail("ground-walk animation must swing the two leg joints in opposite phases");
@@ -810,7 +809,7 @@ int test_semantic_flight_animation_crossfades()
         clips.stall != 3U || clips.takeoff != 4U || clips.landing != 5U ||
         clips.ground_walk != 6U)
     {
-        return fail("semantic animator did not discover the six bundled clips");
+        return fail("semantic animator did not discover every bundled clip");
     }
 
     const auto bind_pose = bg3::assets::build_gltf_bind_pose(mesh);
