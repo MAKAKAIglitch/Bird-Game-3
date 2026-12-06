@@ -132,6 +132,55 @@ bool test_fixed_step_is_independent_of_render_frame_partition()
                    "wingbeat phase should match at different render rates");
 }
 
+bool test_sandbox_starts_grounded_and_emits_takeoff_event()
+{
+    bg3::simulation::FlightSandbox sandbox;
+    const auto& initial = sandbox.state();
+    if (!require(initial.grounded, "sandbox should begin on the ground") ||
+        !require(near(initial.position_m.z, 0.25),
+                 "grounded bird origin should include its ground clearance") ||
+        !require(sandbox.contact_event() == bg3::simulation::FlightContactEvent::none,
+                 "sandbox reset should clear contact events"))
+    {
+        return false;
+    }
+
+    bg3::simulation::FlightControl controls{};
+    controls.wingbeat = 1.0;
+    if (!require(sandbox.set_controls(controls), "takeoff controls should be accepted"))
+    {
+        return false;
+    }
+
+    bool observed_takeoff = false;
+    for (int frame = 0; frame < 600; ++frame)
+    {
+        const auto result = sandbox.advance(1.0 / 60.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "ground run should advance without a simulation error"))
+        {
+            return false;
+        }
+        if (sandbox.contact_event() == bg3::simulation::FlightContactEvent::takeoff)
+        {
+            observed_takeoff = true;
+            break;
+        }
+    }
+
+    if (!require(observed_takeoff, "sandbox should emit a takeoff event when it leaves the ground") ||
+        !require(!sandbox.state().grounded, "takeoff event should leave the bird airborne"))
+    {
+        return false;
+    }
+
+    const auto next_frame = sandbox.advance(1.0 / 60.0);
+    return require(!next_frame.invalid_input && !next_frame.callback_failed,
+                   "post-takeoff frame should advance") &&
+           require(sandbox.contact_event() == bg3::simulation::FlightContactEvent::none,
+                   "contact event should be consumed by the frame that observes it");
+}
+
 bool test_wingbeat_phase_uses_fixed_simulation_time()
 {
     bg3::simulation::FlightSandbox idle;
@@ -304,6 +353,7 @@ int main()
         !test_fixed_step_advances_a_finite_flight_state() ||
         !test_fixed_step_is_independent_of_render_frame_partition() ||
         !test_interpolated_state_stays_between_fixed_steps() ||
+        !test_sandbox_starts_grounded_and_emits_takeoff_event() ||
         !test_wingbeat_phase_is_interpolated_for_rendering() ||
         !test_wingbeat_phase_uses_fixed_simulation_time() ||
         !test_visual_wingbeat_amount_eases_in_and_out())
