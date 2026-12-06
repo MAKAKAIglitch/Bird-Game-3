@@ -38,6 +38,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [ ] Add an in-scene telemetry overlay and aerodynamic force vectors.
 - [ ] Capture baseline CPU timings on documented hardware.
 - [x] Connect flight state and interpolated transforms to the controllable wireframe bird placeholder (articulated wing animation remains future work).
+- [x] Add deterministic procedural flapping to the two wireframe wings, with root-pivot transforms and tests.
 
 **Acceptance:** one bird can take off, glide, turn, stall, recover, and land in a repeatable test scene.
 
