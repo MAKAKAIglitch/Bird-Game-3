@@ -25,18 +25,21 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 **Acceptance:** the game opens a window, selects a suitable GPU, and renders a stable frame on Windows and Linux. Platform testing is still required.
 
 ## M2 — Flight sandbox
-- [ ] Add a fixed-step simulation clock.
-- [ ] Implement force-based flight for one test bird.
-- [ ] Model lift, drag, gravity, thrust, and stall behavior.
-- [ ] Add pitch, roll, and yaw control.
+- [x] Add a dependency-free SI-unit aerodynamic force model.
+- [x] Model relative airflow, lift, profile/induced drag, parasite drag, gravity, and average wingbeat thrust.
+- [x] Add an initial angle-of-attack and post-stall response.
+- [x] Add pitch, roll, and yaw control torques with angular damping.
+- [x] Add deterministic tests for the force model and integration step.
+- [ ] Add a fixed-step simulation clock to the application loop.
 - [ ] Add debug visualization of aerodynamic forces.
-- [ ] Add deterministic tests for core aerodynamic calculations.
-- [ ] Capture baseline CPU/GPU timings on documented hardware.
+- [ ] Capture baseline CPU timings on documented hardware.
+- [ ] Connect the model to a controllable test bird in the rendered scene.
 
 **Acceptance:** one bird can take off, glide, turn, stall, recover, and land in a repeatable test scene.
 
 ## M3 — Bird character pipeline
 - [ ] Define a shared bird asset specification.
+- [ ] Evaluate and pin a glTF 2.0 importer for detailed bird models and skeletal animation.
 - [ ] Import a detailed pigeon model with materials and skeleton.
 - [ ] Add wing, tail, neck, and leg animation.
 - [ ] Add LODs and a performance budget for feathers.
@@ -69,4 +72,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-**Finish M1 before expanding the world.** The first clear-color frame is in place. Next: validation layers, debug geometry, camera controls, and an outdoor test scene. The code has not yet been compiled and tested on Windows/Linux in this development session.
+Finish the renderer bootstrap with validation layers, debug geometry, and camera controls. In parallel, keep the aerodynamic module independently testable. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
