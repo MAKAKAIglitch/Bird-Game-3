@@ -22,9 +22,13 @@ Inspect a model:
 
     ./build-assets/bg3_asset_inspector path/to/bird.glb
 
+Load active-scene triangle geometry on the CPU and report its bounds:
+
+    ./build-assets/bg3_asset_inspector --mesh path/to/bird.glb
+
 On Windows, run build-assets/Release/bg3_asset_inspector.exe path/to/bird.glb.
 
-A successful inspection reports geometry, material, image, skeleton, and animation counts. Warnings are informative; they are not an automatic rejection. The asset must still be opened in Blender or a model viewer and reviewed visually.
+A successful inspection reports geometry, material, image, skeleton, and animation counts. The `--mesh` mode additionally decodes supported static triangle geometry, bakes node transforms, and prints vertex/index counts and Z-up bounds; it does not render the model. Warnings are informative; they are not an automatic rejection. The asset must still be opened in Blender or a model viewer and reviewed visually.
 
 ## Initial bird model requirements
 
