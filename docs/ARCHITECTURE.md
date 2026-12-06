@@ -98,7 +98,7 @@ The current renderer:
 6. Creates a swapchain, image views, render pass, framebuffers, command buffers, semaphores, and fences.
 7. Records a clear-color render pass, binds the debug-line graphics pipeline and vertex buffer, pushes the camera view-projection matrix, and draws the scene.
 8. Recreates swapchain-dependent resources after the window size changes.
-The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. This is debug geometry rather than a production mesh. Depth testing, validation layers, texture upload, and a real glTF runtime importer remain future work. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
+The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V build steps, a host-visible debug vertex buffer, a grid and axes, and a wireframe bird placeholder. A separate free-fly camera supplies a Vulkan-compatible view-projection matrix and SDL3 keyboard/mouse controls. This is debug geometry rather than a production mesh. The debug pipeline now uses per-swapchain depth attachments and depth testing. Vulkan validation layers, texture upload, and a real glTF runtime importer remain future work. A platform module also detects CPU SIMD features, including OS-managed AVX/AVX-512 state, without executing unsupported instructions.
 
 ## Next technical milestones
 
