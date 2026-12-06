@@ -210,6 +210,11 @@
           "input": 5,
           "output": 8,
           "interpolation": "CUBICSPLINE"
+        },
+        {
+          "input": 5,
+          "output": 7,
+          "interpolation": "LINEAR"
         }
       ],
       "channels": [
@@ -232,6 +237,13 @@
           "target": {
             "node": 1,
             "path": "scale"
+          }
+        },
+        {
+          "sampler": 3,
+          "target": {
+            "node": 0,
+            "path": "rotation"
           }
         }
       ]
