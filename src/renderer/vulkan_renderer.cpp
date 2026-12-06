@@ -3231,6 +3231,62 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
             destroy_upload_resources();
             return false;
         }
+
+        if (primitive.skin_index != assets::kNoGltfSkin)
+        {
+            if (primitive.skin_index >= mesh.skins.size() ||
+                primitive.mesh_node_index >= mesh.rig_nodes.size())
+            {
+                std::cerr << "A skinned primitive has an invalid skin or mesh-node reference.\n";
+                destroy_upload_resources();
+                return false;
+            }
+
+            const assets::GltfMeshSkin& skin = mesh.skins[primitive.skin_index];
+            if (skin.joint_node_indices.empty() ||
+                skin.joint_node_indices.size() > 256U ||
+                skin.inverse_bind_matrices.size() != skin.joint_node_indices.size())
+            {
+                std::cerr << "A skinned primitive references an invalid joint palette.\n";
+                destroy_upload_resources();
+                return false;
+            }
+
+            for (std::size_t draw_index = primitive.first_index;
+                 draw_index < static_cast<std::size_t>(primitive.first_index) +
+                                  primitive.index_count;
+                 ++draw_index)
+            {
+                const assets::GltfMeshVertex& vertex =
+                    mesh.vertices[mesh.indices[draw_index]];
+                float weight_sum = 0.0F;
+                for (std::size_t influence = 0; influence < 4U; ++influence)
+                {
+                    const float weight = vertex.weights[influence];
+                    if (!std::isfinite(weight) || weight < 0.0F)
+                    {
+                        std::cerr << "A skinned vertex contains an invalid influence weight.\n";
+                        destroy_upload_resources();
+                        return false;
+                    }
+                    weight_sum += weight;
+                    if (weight > 0.0F &&
+                        vertex.joints[influence] >= skin.joint_node_indices.size())
+                    {
+                        std::cerr << "A vertex joint index exceeds its primitive skin palette.\n";
+                        destroy_upload_resources();
+                        return false;
+                    }
+                }
+                if (!std::isfinite(weight_sum) || weight_sum > 1.001F ||
+                    (weight_sum > 1.0e-5F && std::abs(weight_sum - 1.0F) > 1.0e-3F))
+                {
+                    std::cerr << "Skinned vertex weights are not normalized.\n";
+                    destroy_upload_resources();
+                    return false;
+                }
+            }
+        }
     }
 
     const VkResult idleResult = vkDeviceWaitIdle(device_);
@@ -3254,6 +3310,13 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
     meshMetallicRoughnessTextures_ = std::move(nextMetallicRoughnessTextures);
     meshPrimitives_ = std::move(nextPrimitives);
     staticMeshLoaded_ = true;
+
+    if (!create_mesh_skinning_resources(mesh))
+    {
+        cleanup_static_mesh();
+        destroy_upload_resources();
+        return false;
+    }
 
     nextVertexBuffer = VK_NULL_HANDLE;
     nextVertexMemory = VK_NULL_HANDLE;
@@ -3508,9 +3571,15 @@ bool VulkanRenderer::record_command_buffer(
             static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
             sceneConstants.data());
 
-        for (const assets::GltfMeshPrimitive& primitive : meshPrimitives_)
+        for (std::size_t primitiveIndex = 0;
+             primitiveIndex < meshPrimitives_.size(); ++primitiveIndex)
         {
-            if (primitive.material_index >= meshMaterialDescriptorSets_.size())
+            const assets::GltfMeshPrimitive& primitive =
+                meshPrimitives_[primitiveIndex];
+            if (primitive.material_index >= meshMaterialDescriptorSets_.size() ||
+                primitiveIndex >= meshSkinningDescriptorSets_.size() * 4096U ||
+                primitiveIndex >= meshSkinPaletteDynamicOffsets_.size())
+            
             {
                 std::cerr << "A rendered mesh primitive has no material descriptor set.\n";
                 return false;
@@ -3527,6 +3596,20 @@ bool VulkanRenderer::record_command_buffer(
                 &materialSet,
                 0,
                 nullptr);
+
+            const VkDescriptorSet skinningSet =
+                meshSkinningDescriptorSets_[currentFrame_];
+            const std::uint32_t skinningOffset =
+                meshSkinPaletteDynamicOffsets_[primitiveIndex];
+            vkCmdBindDescriptorSets(
+                commandBuffer,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                graphicsPipelineLayout_,
+                1,
+                1,
+                &skinningSet,
+                1,
+                &skinningOffset);
             vkCmdDrawIndexed(
                 commandBuffer,
                 primitive.index_count,
@@ -3611,7 +3694,8 @@ bool VulkanRenderer::draw_frame()
         return false;
     }
 
-    if (!update_force_vertex_buffer(currentFrame_))
+    if (!update_force_vertex_buffer(currentFrame_) ||
+        !update_mesh_skinning_buffer(currentFrame_))
     {
         return false;
     }
