@@ -72,6 +72,8 @@ void FlightSandbox::reset() noexcept
     controls_ = {};
     telemetry_ = {};
     wingbeat_phase_rad_ = 0.0;
+    previous_wingbeat_amount_ = 0.0;
+    wingbeat_amount_ = 0.0;
 }
 
 FlightState FlightSandbox::interpolated_state() const noexcept
@@ -135,6 +137,13 @@ double FlightSandbox::interpolated_wingbeat_phase_rad() const noexcept
     return std::remainder(wingbeat_phase_rad_ + render_remainder, kTwoPi);
 }
 
+double FlightSandbox::interpolated_wingbeat_amount() const noexcept
+{
+    const double alpha = clock_.interpolation_alpha();
+    return previous_wingbeat_amount_ +
+           (wingbeat_amount_ - previous_wingbeat_amount_) * alpha;
+}
+
 bool FlightSandbox::step_callback(void* user_data, double fixed_delta_time_s) noexcept
 {
     if (user_data == nullptr)
@@ -163,6 +172,14 @@ bool FlightSandbox::step(double fixed_delta_time_s) noexcept
     previous_state_ = current_state_;
     current_state_ = next_state;
     telemetry_ = next_telemetry;
+
+    previous_wingbeat_amount_ = wingbeat_amount_;
+    constexpr double kVisualWingbeatBlendRate = 8.0;
+    const double blend_delta = std::clamp(
+        controls_.wingbeat - wingbeat_amount_,
+        -kVisualWingbeatBlendRate * fixed_delta_time_s,
+        kVisualWingbeatBlendRate * fixed_delta_time_s);
+    wingbeat_amount_ += blend_delta;
 
     if (controls_.wingbeat > 0.0)
     {
