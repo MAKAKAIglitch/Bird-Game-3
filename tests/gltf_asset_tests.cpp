@@ -1140,6 +1140,25 @@ int test_reject_external_path_traversal()
     return 0;
 }
 
+int test_reject_null_byte_in_external_uri()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_ASSET_DIR) / "unsafe_null_uri.gltf";
+    const bg3::assets::GltfAssetResult result =
+        bg3::assets::inspect_gltf_asset(fixture);
+
+    if (result.success)
+    {
+        return fail("percent-encoded null byte in an external URI was accepted");
+    }
+    if (result.error.find("invalid local path") == std::string::npos)
+    {
+        std::cerr << "Unexpected rejection: " << result.error << '\n';
+        return fail("null-byte URI rejection did not explain the reason");
+    }
+    return 0;
+}
+
 int test_missing_file()
 {
     const std::filesystem::path missing =
@@ -1167,6 +1186,7 @@ int main()
         test_prototype_pigeon_asset() != 0 ||
         test_semantic_flight_animation_crossfades() != 0 ||
         test_reject_external_path_traversal() != 0 ||
+        test_reject_null_byte_in_external_uri() != 0 ||
         test_missing_file() != 0)
     {
         return 1;
