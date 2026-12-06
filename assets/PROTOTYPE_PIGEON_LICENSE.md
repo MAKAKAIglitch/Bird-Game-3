@@ -3,9 +3,9 @@
 `prototype_pigeon.gltf` is an original low-poly prototype asset created for Bird Game 3.
 
 - Author/source: generated specifically for this repository; no third-party mesh, texture, animation, or code was used.
-- Geometry: approximately 1,876 vertices and 2,960 triangles across four material groups.
-- Rig: body, left wing, right wing, tail, and head joints.
-- Animations: `flap_cycle`, `idle_loop`, `glide_loop`, `stall_loop`, `takeoff`, `landing`, and `ground_walk_loop`. The flap clip contains one complete symmetric wingbeat cycle; idle/glide/stall/ground-walk are loops, and takeoff/landing are one-shot poses.
+- Geometry: approximately 2,020 vertices and 3,104 triangles across four materials and five mesh primitives.
+- Rig: body, left wing, right wing, tail, head, left leg, and right leg joints.
+- Animations: `flap_cycle`, `idle_loop`, `glide_loop`, `stall_loop`, `takeoff`, `landing`, and `ground_walk_loop`. The flap clip contains one complete symmetric wingbeat cycle; ground-walk uses alternating left/right leg swings; idle/glide/stall/ground-walk are loops, and takeoff/landing are one-shot poses.
 - Format: self-contained glTF 2.0 with embedded binary data.
 
 ## License
