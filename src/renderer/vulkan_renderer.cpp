@@ -15,6 +15,7 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #ifndef BG3_SHADER_DIR
@@ -2309,6 +2310,30 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
                 return false;
             }
         }
+        for (const float value : vertex.base_color)
+        {
+            if (!std::isfinite(value) || value < 0.0F || value > 1.0F)
+            {
+                std::cerr << "Static mesh contains an invalid base-color factor.\n";
+                return false;
+            }
+        }
+        for (const float value : vertex.metallic_roughness)
+        {
+            if (!std::isfinite(value) || value < 0.0F || value > 1.0F)
+            {
+                std::cerr << "Static mesh contains an invalid metallic-roughness factor.\n";
+                return false;
+            }
+        }
+        for (const float value : vertex.material_options)
+        {
+            if (!std::isfinite(value) || value < 0.0F || value > 1.0F)
+            {
+                std::cerr << "Static mesh contains invalid alpha material options.\n";
+                return false;
+            }
+        }
     }
     for (const std::uint32_t index : mesh.indices)
     {
@@ -2319,7 +2344,7 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
         }
     }
 
-    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 8U);
+    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 16U);
     const VkDeviceSize vertexBytes =
         static_cast<VkDeviceSize>(mesh.vertices.size()) *
         static_cast<VkDeviceSize>(sizeof(assets::GltfMeshVertex));
@@ -2341,6 +2366,11 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
     VkBuffer nextIndexBuffer = VK_NULL_HANDLE;
     VkDeviceMemory nextIndexMemory = VK_NULL_HANDLE;
     VkCommandBuffer uploadCommandBuffer = VK_NULL_HANDLE;
+    VkDescriptorPool nextDescriptorPool = VK_NULL_HANDLE;
+    std::vector<VkDescriptorSet> nextDescriptorSets;
+    std::vector<GpuMeshTexture> nextBaseColorTextures;
+    std::vector<GpuMeshTexture> nextMetallicRoughnessTextures;
+    std::vector<assets::GltfMeshPrimitive> nextPrimitives;
 
     const auto destroy_upload_resources = [&]()
     {
@@ -2380,6 +2410,23 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
             vkFreeMemory(device_, nextIndexMemory, nullptr);
             nextIndexMemory = VK_NULL_HANDLE;
         }
+        if (nextDescriptorPool != VK_NULL_HANDLE)
+        {
+            vkDestroyDescriptorPool(device_, nextDescriptorPool, nullptr);
+            nextDescriptorPool = VK_NULL_HANDLE;
+        }
+        nextDescriptorSets.clear();
+        for (GpuMeshTexture& texture : nextBaseColorTextures)
+        {
+            cleanup_gpu_mesh_texture(texture);
+        }
+        for (GpuMeshTexture& texture : nextMetallicRoughnessTextures)
+        {
+            cleanup_gpu_mesh_texture(texture);
+        }
+        nextBaseColorTextures.clear();
+        nextMetallicRoughnessTextures.clear();
+        nextPrimitives.clear();
     };
 
     const auto create_buffer = [this](
@@ -2639,6 +2686,132 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
     vkFreeMemory(device_, stagingMemory, nullptr);
     stagingMemory = VK_NULL_HANDLE;
 
+    const std::size_t materialCount =
+        std::max<std::size_t>(mesh.materials.size(), 1U);
+    if (materialCount > 4096U || mesh.textures.size() > 4096U)
+    {
+        std::cerr << "Static mesh exceeds the material or texture count limit.\n";
+        destroy_upload_resources();
+        return false;
+    }
+
+    std::vector<std::uint8_t> usesBaseColorTexture(mesh.textures.size(), 0U);
+    std::vector<std::uint8_t> usesMetallicRoughnessTexture(mesh.textures.size(), 0U);
+    for (const assets::GltfMeshMaterial& material : mesh.materials)
+    {
+        if (material.base_color_texture != assets::kNoGltfTexture)
+        {
+            if (material.base_color_texture >= mesh.textures.size())
+            {
+                std::cerr << "Material references an invalid base-color texture index.\n";
+                destroy_upload_resources();
+                return false;
+            }
+            usesBaseColorTexture[material.base_color_texture] = 1U;
+        }
+        if (material.metallic_roughness_texture != assets::kNoGltfTexture)
+        {
+            if (material.metallic_roughness_texture >= mesh.textures.size())
+            {
+                std::cerr << "Material references an invalid metallic-roughness texture index.\n";
+                destroy_upload_resources();
+                return false;
+            }
+            usesMetallicRoughnessTexture[
+                material.metallic_roughness_texture] = 1U;
+        }
+    }
+
+    nextBaseColorTextures.resize(mesh.textures.size() + 1U);
+    nextMetallicRoughnessTextures.resize(mesh.textures.size() + 1U);
+    for (std::size_t index = 0; index < mesh.textures.size(); ++index)
+    {
+        const assets::GltfMeshTexture& texture = mesh.textures[index];
+        if ((usesBaseColorTexture[index] != 0U ||
+             usesMetallicRoughnessTexture[index] != 0U) &&
+            (texture.width == 0 || texture.height == 0 || texture.pixels.empty()))
+        {
+            std::cerr << "A referenced glTF texture has no decoded pixel data.\n";
+            destroy_upload_resources();
+            return false;
+        }
+
+        if (usesBaseColorTexture[index] != 0U &&
+            !upload_mesh_texture(
+                texture,
+                VK_FORMAT_R8G8B8A8_SRGB,
+                nextBaseColorTextures[index]))
+        {
+            destroy_upload_resources();
+            return false;
+        }
+        if (usesMetallicRoughnessTexture[index] != 0U &&
+            !upload_mesh_texture(
+                texture,
+                VK_FORMAT_R8G8B8A8_UNORM,
+                nextMetallicRoughnessTextures[index]))
+        {
+            destroy_upload_resources();
+            return false;
+        }
+    }
+
+    assets::GltfMeshTexture whiteTexture{};
+    whiteTexture.width = 1;
+    whiteTexture.height = 1;
+    whiteTexture.pixels = {255U, 255U, 255U, 255U};
+    const std::size_t fallbackTextureIndex = mesh.textures.size();
+    if (!upload_mesh_texture(
+            whiteTexture,
+            VK_FORMAT_R8G8B8A8_SRGB,
+            nextBaseColorTextures[fallbackTextureIndex]) ||
+        !upload_mesh_texture(
+            whiteTexture,
+            VK_FORMAT_R8G8B8A8_UNORM,
+            nextMetallicRoughnessTextures[fallbackTextureIndex]))
+    {
+        destroy_upload_resources();
+        return false;
+    }
+
+    if (!create_mesh_material_descriptors(
+            mesh,
+            nextBaseColorTextures,
+            nextMetallicRoughnessTextures,
+            nextDescriptorPool,
+            nextDescriptorSets))
+    {
+        destroy_upload_resources();
+        return false;
+    }
+
+    if (mesh.primitives.empty())
+    {
+        nextPrimitives.push_back({
+            0U,
+            static_cast<std::uint32_t>(mesh.indices.size()),
+            0U
+        });
+    }
+    else
+    {
+        nextPrimitives = mesh.primitives;
+    }
+
+    for (const assets::GltfMeshPrimitive& primitive : nextPrimitives)
+    {
+        if (primitive.index_count == 0 ||
+            (primitive.index_count % 3U) != 0U ||
+            primitive.first_index > mesh.indices.size() ||
+            primitive.index_count > mesh.indices.size() - primitive.first_index ||
+            primitive.material_index >= materialCount)
+        {
+            std::cerr << "Static mesh contains an invalid primitive range or material index.\n";
+            destroy_upload_resources();
+            return false;
+        }
+    }
+
     const VkResult idleResult = vkDeviceWaitIdle(device_);
     if (idleResult != VK_SUCCESS)
     {
@@ -2654,16 +2827,24 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
     meshIndexBuffer_ = nextIndexBuffer;
     meshIndexMemory_ = nextIndexMemory;
     meshIndexCount_ = static_cast<std::uint32_t>(mesh.indices.size());
+    meshDescriptorPool_ = nextDescriptorPool;
+    meshMaterialDescriptorSets_ = std::move(nextDescriptorSets);
+    meshBaseColorTextures_ = std::move(nextBaseColorTextures);
+    meshMetallicRoughnessTextures_ = std::move(nextMetallicRoughnessTextures);
+    meshPrimitives_ = std::move(nextPrimitives);
     staticMeshLoaded_ = true;
 
     nextVertexBuffer = VK_NULL_HANDLE;
     nextVertexMemory = VK_NULL_HANDLE;
     nextIndexBuffer = VK_NULL_HANDLE;
     nextIndexMemory = VK_NULL_HANDLE;
+    nextDescriptorPool = VK_NULL_HANDLE;
 
     std::cout << "Uploaded static glTF mesh: "
               << mesh.vertices.size() << " vertices, "
-              << mesh.indices.size() / 3U << " triangles.\n";
+              << mesh.indices.size() / 3U << " triangles, "
+              << mesh.materials.size() << " materials, "
+              << mesh.textures.size() << " glTF textures.\n";
     destroy_upload_resources();
     return true;
 }
