@@ -22,8 +22,8 @@ Debug builds enable the Khronos validation layer automatically when both `VK_LAY
 
 The validation layer is supplied by the Vulkan SDK or a distribution package; it is not downloaded or bundled by this repository. A Debug build can be configured explicitly:
 
-    cmake -S . -B build-debug -G Ninja \\
-      -DCMAKE_BUILD_TYPE=Debug \\
+    cmake -S . -B build-debug -G Ninja \
+      -DCMAKE_BUILD_TYPE=Debug \
       -DBG3_ENABLE_VULKAN_VALIDATION=ON
     cmake --build build-debug --parallel 4
     ctest --test-dir build-debug --output-on-failure
