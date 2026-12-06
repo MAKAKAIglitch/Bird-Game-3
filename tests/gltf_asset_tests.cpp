@@ -595,6 +595,7 @@ int test_prototype_pigeon_asset()
         inspected.report.meshes != 1 ||
         inspected.report.nodes != 9 ||
         inspected.report.primitives != 5 ||
+        inspected.report.materials != 4 ||
         inspected.report.skins != 1 ||
         inspected.report.joints != 7 ||
         inspected.report.animations != 7 ||
@@ -616,7 +617,8 @@ int test_prototype_pigeon_asset()
     if (mesh.vertices.size() != 2020U ||
         mesh.indices.size() != 9312U ||
         mesh.primitives.size() != 5U ||
-        mesh.materials.size() != 4U ||
+        // Slot zero is the fallback; the four glTF materials occupy slots 1-4.
+        mesh.materials.size() != 5U ||
         mesh.rig_nodes.size() != 9U ||
         mesh.skins.size() != 1U ||
         mesh.skins[0].joint_node_indices !=
