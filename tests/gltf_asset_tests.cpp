@@ -214,6 +214,66 @@ int test_material_factors_and_embedded_texture()
     return 0;
 }
 
+int test_skin_hierarchy_and_vertex_weights()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_ASSET_DIR) / "rigged_triangle.gltf";
+    const bg3::assets::GltfMeshResult result =
+        bg3::assets::load_gltf_scene_mesh(fixture);
+
+    if (!result.success)
+    {
+        std::cerr << "Skinned importer error: " << result.error << '\n';
+        return fail("a minimal rigged triangle could not be imported");
+    }
+
+    if (result.mesh.rig_nodes.size() != 3 ||
+        result.mesh.skins.size() != 1 ||
+        result.mesh.skins[0].joint_node_indices != std::vector<std::uint32_t>{1} ||
+        result.mesh.skins[0].inverse_bind_matrices.size() != 1 ||
+        result.mesh.primitives.size() != 1)
+    {
+        return fail("rig node, skin, joint, or inverse-bind-matrix inventory is incorrect");
+    }
+
+    const auto& skin = result.mesh.skins[0];
+    const auto& primitive = result.mesh.primitives[0];
+    if (skin.skeleton_root_node_index != 1 ||
+        result.mesh.rig_nodes[1].parent_index != 0 ||
+        primitive.skin_index != 0 ||
+        primitive.mesh_node_index != 2)
+    {
+        return fail("skin node hierarchy or primitive-to-rig references are incorrect");
+    }
+
+    const auto close = [](float left, float right)
+    {
+        return std::abs(left - right) <= 1.0e-5F;
+    };
+    const auto& vertex = result.mesh.vertices[0];
+    if (vertex.joints != std::array<std::uint16_t, 4>{0, 0, 0, 0} ||
+        !close(vertex.weights[0], 1.0F) ||
+        !close(vertex.weights[1], 0.0F) ||
+        !close(vertex.weights[2], 0.0F) ||
+        !close(vertex.weights[3], 0.0F))
+    {
+        return fail("JOINTS_0 indices or normalized WEIGHTS_0 values are incorrect");
+    }
+
+    if (!close(result.mesh.rig_nodes[2].translation[0], 1.0F) ||
+        !close(result.mesh.rig_nodes[2].translation[1], -3.0F) ||
+        !close(result.mesh.rig_nodes[2].translation[2], 2.0F) ||
+        !close(skin.inverse_bind_matrices[0][0], 1.0F) ||
+        !close(skin.inverse_bind_matrices[0][5], 1.0F) ||
+        !close(skin.inverse_bind_matrices[0][10], 1.0F) ||
+        !close(skin.inverse_bind_matrices[0][15], 1.0F))
+    {
+        return fail("rig transforms or converted inverse-bind matrix are incorrect");
+    }
+
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -254,6 +314,7 @@ int main()
         test_load_active_scene_triangle() != 0 ||
         test_parent_node_transforms_are_baked() != 0 ||
         test_material_factors_and_embedded_texture() != 0 ||
+        test_skin_hierarchy_and_vertex_weights() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
