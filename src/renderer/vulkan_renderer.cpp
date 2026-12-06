@@ -356,6 +356,7 @@ bool VulkanRenderer::initialize()
         !create_render_pass() ||
         !create_graphics_pipeline() ||
         !create_debug_vertex_buffer() ||
+        !create_force_vertex_buffers() ||
         !create_framebuffers() ||
         !create_command_pool() ||
         !create_command_buffers() ||
@@ -1366,6 +1367,173 @@ bool VulkanRenderer::create_debug_vertex_buffer()
     return true;
 }
 
+bool VulkanRenderer::create_force_vertex_buffers()
+{
+    constexpr VkDeviceSize bufferSize = sizeof(DebugVertex) * 8U;
+    for (std::uint32_t index = 0; index < kFramesInFlight; ++index)
+    {
+        VkBufferCreateInfo bufferInfo{};
+        bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+        bufferInfo.size = bufferSize;
+        bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+        bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+        VkResult result = vkCreateBuffer(
+            device_, &bufferInfo, nullptr, &forceVertexBuffers_[index]);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Creating aerodynamic debug vertex buffer failed with VkResult "
+                      << result << '\n';
+            cleanup_force_vertex_buffers();
+            return false;
+        }
+
+        VkMemoryRequirements requirements{};
+        vkGetBufferMemoryRequirements(device_, forceVertexBuffers_[index], &requirements);
+
+        std::uint32_t memoryTypeIndex = 0;
+        if (!find_memory_type(
+                requirements.memoryTypeBits,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                memoryTypeIndex))
+        {
+            std::cerr << "No host-visible memory type is available for aerodynamic debug data.\n";
+            cleanup_force_vertex_buffers();
+            return false;
+        }
+
+        VkMemoryAllocateInfo allocationInfo{};
+        allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocationInfo.allocationSize = requirements.size;
+        allocationInfo.memoryTypeIndex = memoryTypeIndex;
+
+        result = vkAllocateMemory(
+            device_, &allocationInfo, nullptr, &forceVertexMemories_[index]);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Allocating aerodynamic debug vertex memory failed with VkResult "
+                      << result << '\n';
+            cleanup_force_vertex_buffers();
+            return false;
+        }
+
+        result = vkBindBufferMemory(
+            device_, forceVertexBuffers_[index], forceVertexMemories_[index], 0);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Binding aerodynamic debug vertex memory failed with VkResult "
+                      << result << '\n';
+            cleanup_force_vertex_buffers();
+            return false;
+        }
+
+        VkPhysicalDeviceMemoryProperties memoryProperties{};
+        vkGetPhysicalDeviceMemoryProperties(physicalDevice_, &memoryProperties);
+        forceVertexMemoryCoherent_[index] =
+            (memoryProperties.memoryTypes[memoryTypeIndex].propertyFlags &
+             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+    }
+
+    return true;
+}
+
+bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
+{
+    if (frame_index >= kFramesInFlight)
+    {
+        return false;
+    }
+
+    forceVertexCounts_[frame_index] = 0;
+    if (!forceVisualizationEnabled_ || !hasFlightTelemetry_ ||
+        !hasLastBirdPosition_)
+    {
+        return true;
+    }
+
+    constexpr float forceScale = 0.25F;
+    constexpr std::array<std::array<float, 3>, 4> forceColors{{
+        {0.25F, 0.95F, 0.45F},
+        {1.00F, 0.38F, 0.20F},
+        {0.25F, 0.60F, 1.00F},
+        {0.95F, 0.78F, 0.28F}
+    }};
+    const std::array<simulation::Vec3, 4> forces{
+        flightTelemetry_.lift_force_n,
+        flightTelemetry_.drag_force_n,
+        flightTelemetry_.thrust_force_n,
+        flightTelemetry_.weight_force_n
+    };
+
+    std::array<DebugVertex, 8> vertices{};
+    std::uint32_t vertexCount = 0;
+    for (std::size_t index = 0; index < forces.size(); ++index)
+    {
+        const simulation::Vec3& force = forces[index];
+        const float startX = static_cast<float>(lastBirdPosition_.x);
+        const float startY = static_cast<float>(lastBirdPosition_.y);
+        const float startZ = static_cast<float>(lastBirdPosition_.z);
+        const float endX = static_cast<float>(lastBirdPosition_.x + force.x * forceScale);
+        const float endY = static_cast<float>(lastBirdPosition_.y + force.y * forceScale);
+        const float endZ = static_cast<float>(lastBirdPosition_.z + force.z * forceScale);
+
+        if (!std::isfinite(startX) || !std::isfinite(startY) ||
+            !std::isfinite(startZ) || !std::isfinite(endX) ||
+            !std::isfinite(endY) || !std::isfinite(endZ))
+        {
+            continue;
+        }
+
+        const auto& color = forceColors[index];
+        vertices[vertexCount++] = {
+            {startX, startY, startZ}, {color[0], color[1], color[2]}
+        };
+        vertices[vertexCount++] = {
+            {endX, endY, endZ}, {color[0], color[1], color[2]}
+        };
+    }
+
+    if (vertexCount == 0)
+    {
+        return true;
+    }
+
+    const VkDeviceSize writeSize =
+        static_cast<VkDeviceSize>(vertexCount) * sizeof(DebugVertex);
+    void* mapped = nullptr;
+    VkResult result = vkMapMemory(
+        device_, forceVertexMemories_[frame_index], 0, VK_WHOLE_SIZE, 0, &mapped);
+    if (result != VK_SUCCESS || mapped == nullptr)
+    {
+        std::cerr << "Mapping aerodynamic debug vertex memory failed with VkResult "
+                  << result << '\n';
+        return false;
+    }
+
+    std::memcpy(mapped, vertices.data(), static_cast<std::size_t>(writeSize));
+    if (!forceVertexMemoryCoherent_[frame_index])
+    {
+        VkMappedMemoryRange range{};
+        range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        range.memory = forceVertexMemories_[frame_index];
+        range.offset = 0;
+        range.size = VK_WHOLE_SIZE;
+        result = vkFlushMappedMemoryRanges(device_, 1, &range);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "Flushing aerodynamic debug vertex memory failed with VkResult "
+                      << result << '\n';
+            vkUnmapMemory(device_, forceVertexMemories_[frame_index]);
+            return false;
+        }
+    }
+
+    vkUnmapMemory(device_, forceVertexMemories_[frame_index]);
+    forceVertexCounts_[frame_index] = vertexCount;
+    return true;
+}
+
 bool VulkanRenderer::create_framebuffers()
 {
     if (depthImageViews_.size() != swapchainImageViews_.size())
@@ -1589,6 +1757,18 @@ bool VulkanRenderer::record_command_buffer(
         rightWingModelMatrix_, rightWingFirstVertex_, rightWingVertexCount_);
     draw_range(
         birdModelMatrix_, birdTailFirstVertex_, birdTailVertexCount_);
+
+    if (forceVertexCounts_[currentFrame_] > 0)
+    {
+        const VkDeviceSize forceVertexOffset = 0;
+        vkCmdBindVertexBuffers(
+            commandBuffer,
+            0,
+            1,
+            &forceVertexBuffers_[currentFrame_],
+            &forceVertexOffset);
+        draw_range(identityModel, 0, forceVertexCounts_[currentFrame_]);
+    }
     vkCmdEndRenderPass(commandBuffer);
 
     result = vkEndCommandBuffer(commandBuffer);
@@ -1637,6 +1817,11 @@ bool VulkanRenderer::draw_frame()
     if (waitResult != VK_SUCCESS)
     {
         std::cerr << "vkWaitForFences failed with VkResult " << waitResult << '\n';
+        return false;
+    }
+
+    if (!update_force_vertex_buffer(currentFrame_))
+    {
         return false;
     }
 
@@ -1803,6 +1988,30 @@ void VulkanRenderer::cleanup_graphics_pipeline() noexcept
     }
 }
 
+void VulkanRenderer::cleanup_force_vertex_buffers() noexcept
+{
+    if (device_ == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    for (std::uint32_t index = 0; index < kFramesInFlight; ++index)
+    {
+        if (forceVertexBuffers_[index] != VK_NULL_HANDLE)
+        {
+            vkDestroyBuffer(device_, forceVertexBuffers_[index], nullptr);
+            forceVertexBuffers_[index] = VK_NULL_HANDLE;
+        }
+        if (forceVertexMemories_[index] != VK_NULL_HANDLE)
+        {
+            vkFreeMemory(device_, forceVertexMemories_[index], nullptr);
+            forceVertexMemories_[index] = VK_NULL_HANDLE;
+        }
+        forceVertexMemoryCoherent_[index] = false;
+        forceVertexCounts_[index] = 0;
+    }
+}
+
 void VulkanRenderer::cleanup_debug_geometry() noexcept
 {
     if (device_ == VK_NULL_HANDLE)
@@ -1810,6 +2019,7 @@ void VulkanRenderer::cleanup_debug_geometry() noexcept
         return;
     }
 
+    cleanup_force_vertex_buffers();
     if (debugVertexBuffer_ != VK_NULL_HANDLE)
     {
         vkDestroyBuffer(device_, debugVertexBuffer_, nullptr);
@@ -2051,6 +2261,25 @@ void VulkanRenderer::set_bird_state(
         birdModelMatrix_, 1.0F, flapAngle);
     lastBirdPosition_ = position;
     hasLastBirdPosition_ = true;
+}
+
+void VulkanRenderer::set_flight_telemetry(
+    const simulation::AeroTelemetry& telemetry) noexcept
+{
+    flightTelemetry_ = telemetry;
+    hasFlightTelemetry_ =
+        std::isfinite(telemetry.lift_force_n.x) &&
+        std::isfinite(telemetry.lift_force_n.y) &&
+        std::isfinite(telemetry.lift_force_n.z) &&
+        std::isfinite(telemetry.drag_force_n.x) &&
+        std::isfinite(telemetry.drag_force_n.y) &&
+        std::isfinite(telemetry.drag_force_n.z) &&
+        std::isfinite(telemetry.thrust_force_n.x) &&
+        std::isfinite(telemetry.thrust_force_n.y) &&
+        std::isfinite(telemetry.thrust_force_n.z) &&
+        std::isfinite(telemetry.weight_force_n.x) &&
+        std::isfinite(telemetry.weight_force_n.y) &&
+        std::isfinite(telemetry.weight_force_n.z);
 }
 
 void VulkanRenderer::notify_window_resized() noexcept
