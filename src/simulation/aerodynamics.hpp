@@ -32,6 +32,9 @@ struct FlightState
     // x = pitch rate, y = roll rate, z = yaw rate.
     Vec3 angular_velocity_rad_s{};
     bool grounded = false;
+    // Prevents an automatic bounce after landing while wingbeat is held.
+    // The pilot must release the wingbeat input on the ground before the next takeoff.
+    bool takeoff_armed = true;
 };
 
 struct FlightControl
