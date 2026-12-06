@@ -84,7 +84,7 @@ void print_mesh_report(const bg3::assets::GltfMeshData& mesh)
               << "Primitives: " << mesh.primitives.size() << '\n'
               << "Materials: " << (mesh.materials.empty() ? 0U : mesh.materials.size() - 1U) << '\n'
               << "glTF textures: " << mesh.textures.size() << '\n'
-              << "Decoded images: " << std::count_if(
+              << "Decoded textures: " << std::count_if(
                      mesh.textures.begin(), mesh.textures.end(),
                      [](const auto& texture) { return !texture.pixels.empty(); }) << '\n'
               << "Coordinate system: right-handed, Z-up\n"
