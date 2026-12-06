@@ -30,7 +30,8 @@ The repository currently contains:
 - A pinned Jolt Physics dependency for future rigid-body and collision integration.
 - Runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
 - A dependency-free aerodynamic simulation module with lift, drag, gravity, average wingbeat thrust, a simple stall model, and pitch/roll/yaw control torques.
-- Deterministic aerodynamic unit tests that can be built without SDL3, Vulkan, or Jolt.
+- A bounded fixed-step clock with a 120 Hz default, catch-up limits, dropped-time reporting, and render interpolation alpha.
+- Separate aerodynamic and fixed-step clock test executables that can be built without SDL3, Vulkan, or Jolt.
 
 There is **not yet a 3D model, playable bird, or game build**. The aerodynamic module is not yet connected to a player controller or rendered scene. The next renderer milestone is debug geometry and a controllable camera.
 
