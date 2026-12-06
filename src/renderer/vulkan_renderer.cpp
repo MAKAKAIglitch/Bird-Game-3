@@ -349,6 +349,7 @@ bool VulkanRenderer::initialize()
         !select_physical_device() ||
         !create_logical_device() ||
         !create_mesh_descriptor_set_layout() ||
+        !create_mesh_skinning_descriptor_set_layout() ||
         !create_swapchain() ||
         !create_image_views() ||
         !create_depth_resources() ||
@@ -611,6 +612,30 @@ bool VulkanRenderer::create_mesh_descriptor_set_layout()
     if (result != VK_SUCCESS)
     {
         std::cerr << "Creating the Vulkan mesh descriptor layout failed with VkResult "
+                  << result << '\n';
+        return false;
+    }
+    return true;
+}
+
+bool VulkanRenderer::create_mesh_skinning_descriptor_set_layout()
+{
+    VkDescriptorSetLayoutBinding binding{};
+    binding.binding = 0;
+    binding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
+    binding.descriptorCount = 1;
+    binding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+
+    VkDescriptorSetLayoutCreateInfo createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    createInfo.bindingCount = 1;
+    createInfo.pBindings = &binding;
+
+    const VkResult result = vkCreateDescriptorSetLayout(
+        device_, &createInfo, nullptr, &meshSkinningDescriptorSetLayout_);
+    if (result != VK_SUCCESS)
+    {
+        std::cerr << "Creating the Vulkan skinning descriptor layout failed with VkResult "
                   << result << '\n';
         return false;
     }
@@ -1134,11 +1159,23 @@ bool VulkanRenderer::create_graphics_pipeline()
     cameraRange.offset = 0;
     cameraRange.size = 32U * sizeof(float);
 
+    const std::array<VkDescriptorSetLayout, 2> descriptorLayouts{
+        meshDescriptorSetLayout_,
+        meshSkinningDescriptorSetLayout_
+    };
+    if (descriptorLayouts[0] == VK_NULL_HANDLE ||
+        descriptorLayouts[1] == VK_NULL_HANDLE)
+    {
+        std::cerr << "Graphics pipelines require both material and skinning descriptor layouts.\n";
+        vkDestroyShaderModule(device_, vertexModule, nullptr);
+        vkDestroyShaderModule(device_, fragmentModule, nullptr);
+        return false;
+    }
+
     VkPipelineLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    layoutInfo.setLayoutCount = meshDescriptorSetLayout_ != VK_NULL_HANDLE ? 1U : 0U;
-    layoutInfo.pSetLayouts = meshDescriptorSetLayout_ != VK_NULL_HANDLE
-        ? &meshDescriptorSetLayout_ : nullptr;
+    layoutInfo.setLayoutCount = static_cast<std::uint32_t>(descriptorLayouts.size());
+    layoutInfo.pSetLayouts = descriptorLayouts.data();
     layoutInfo.pushConstantRangeCount = 1;
     layoutInfo.pPushConstantRanges = &cameraRange;
 
@@ -1267,13 +1304,15 @@ bool VulkanRenderer::create_mesh_pipeline()
     shaderStages[1].module = fragmentModule;
     shaderStages[1].pName = entryPoint;
 
-    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 16U);
+    static_assert(sizeof(assets::GltfMeshVertex) == 88U);
+    static_assert(offsetof(assets::GltfMeshVertex, joints) == 64U);
+    static_assert(offsetof(assets::GltfMeshVertex, weights) == 72U);
     const VkVertexInputBindingDescription vertexBinding{
         0,
         static_cast<std::uint32_t>(sizeof(assets::GltfMeshVertex)),
         VK_VERTEX_INPUT_RATE_VERTEX
     };
-    const std::array<VkVertexInputAttributeDescription, 6> vertexAttributes{{
+    const std::array<VkVertexInputAttributeDescription, 8> vertexAttributes{{
         {0, 0, VK_FORMAT_R32G32B32_SFLOAT,
          static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, position))},
         {1, 0, VK_FORMAT_R32G32B32_SFLOAT,
@@ -1285,7 +1324,11 @@ bool VulkanRenderer::create_mesh_pipeline()
         {4, 0, VK_FORMAT_R32G32_SFLOAT,
          static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, metallic_roughness))},
         {5, 0, VK_FORMAT_R32G32_SFLOAT,
-         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, material_options))}
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, material_options))},
+        {6, 0, VK_FORMAT_R16G16B16A16_UINT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, joints))},
+        {7, 0, VK_FORMAT_R32G32B32A32_SFLOAT,
+         static_cast<std::uint32_t>(offsetof(assets::GltfMeshVertex, weights))}
     }};
 
     VkPipelineVertexInputStateCreateInfo vertexInput{};
@@ -2368,7 +2411,7 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
         }
     }
 
-    static_assert(sizeof(assets::GltfMeshVertex) == sizeof(float) * 16U);
+    static_assert(sizeof(assets::GltfMeshVertex) == 88U);
     const VkDeviceSize vertexBytes =
         static_cast<VkDeviceSize>(mesh.vertices.size()) *
         static_cast<VkDeviceSize>(sizeof(assets::GltfMeshVertex));
