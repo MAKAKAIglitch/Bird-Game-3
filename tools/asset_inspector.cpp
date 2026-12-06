@@ -85,18 +85,28 @@ void print_mesh_report(const bg3::assets::GltfMeshData& mesh)
               << "Materials: " << (mesh.materials.empty() ? 0U : mesh.materials.size() - 1U) << '\n'
               << "Rig nodes: " << mesh.rig_nodes.size() << '\n'
               << "Skins: " << mesh.skins.size() << '\n'
+              << "Animations: " << mesh.animations.size() << '\n'
               << "glTF textures: " << mesh.textures.size() << '\n'
               << "Decoded textures: " << std::count_if(
                      mesh.textures.begin(), mesh.textures.end(),
                      [](const auto& texture) { return !texture.pixels.empty(); }) << '\n'
-              << "Coordinate system: right-handed, Z-up\n"
+              << "Animation clips:\n";
+    for (const bg3::assets::GltfAnimationClip& clip : mesh.animations)
+    {
+        std::cout << "  - " << (clip.name.empty() ? "<unnamed>" : clip.name)
+                  << ": " << clip.duration_seconds << " s, "
+                  << clip.channels.size() << " channels\n";
+    }
+
+    std::cout << "Coordinate system: right-handed, Z-up\n"
               << "Bounds:\n"
               << "  X: " << minimum[0] << " .. " << maximum[0] << '\n'
               << "  Y: " << minimum[1] << " .. " << maximum[1] << '\n'
               << "  Z: " << minimum[2] << " .. " << maximum[2] << '\n'
               << "Note: CPU import preserves rig nodes, skin joints, inverse bind "
-                 "matrices, and four vertex influences. GPU skinning and animation "
-                 "playback are not implemented yet.\n";
+                 "matrices, and four vertex influences. TRS animation clips can be "
+                 "sampled into local/world node poses; GPU skin deformation is not "
+                 "implemented yet.\n";
 }
 } // namespace
 
@@ -110,7 +120,8 @@ int main(int argc, char** argv)
                      "  bg3_asset_inspector --mesh <model.gltf|model.glb>\n\n"
                      "Default mode validates structure and inventories model data.\n"
                      "--mesh loads active-scene triangle geometry on the CPU and "
-                     "reports its bounds.\n";
+                     "reports its bounds and imported animation clips. CPU animation "
+                     "sampling is supported; GPU skin deformation is not yet rendered.\n";
         return 0;
     }
 
