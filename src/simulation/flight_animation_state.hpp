@@ -12,6 +12,7 @@ enum class FlightAnimationState : std::uint8_t
     flapping,
     gliding,
     stalled,
+    walking,
     takeoff,
     landing
 };
@@ -27,7 +28,8 @@ public:
         double wingbeat_amount,
         bool grounded = false,
         FlightContactEvent contact_event = FlightContactEvent::none,
-        bool one_shot_finished = true) noexcept;
+        bool one_shot_finished = true,
+        bool ground_moving = false) noexcept;
 
     [[nodiscard]] FlightAnimationState state() const noexcept;
     void reset() noexcept;
