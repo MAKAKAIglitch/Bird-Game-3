@@ -134,6 +134,61 @@ int test_control_torque_and_invalid_parameters()
     return 0;
 }
 
+int test_ground_contact_takeoff_and_landing()
+{
+    FlightEnvironment environment{};
+    environment.ground_plane_enabled = true;
+    FlightParameters parameters{};
+    FlightState state{};
+    state.position_m.z = parameters.ground_clearance_m;
+    state.grounded = true;
+
+    FlightControl control{};
+    control.wingbeat = 1.0;
+    if (!step_flight(state, environment, parameters, control, 1.0 / 120.0))
+        return fail("ground test: initial grounded step failed");
+    if (!state.grounded ||
+        !nearly_equal(state.position_m.z, parameters.ground_clearance_m) ||
+        !nearly_equal(state.velocity_mps.z, 0.0))
+        return fail("ground test: bird left the ground before reaching takeoff speed");
+
+    bool took_off = false;
+    for (int step = 0; step < 1200; ++step)
+    {
+        if (!step_flight(state, environment, parameters, control, 1.0 / 120.0))
+            return fail("ground test: takeoff run failed");
+        if (!state.grounded)
+        {
+            took_off = true;
+            break;
+        }
+    }
+    if (!took_off || !(state.position_m.z > parameters.ground_clearance_m))
+        return fail("ground test: sufficient wingbeat and lift did not produce takeoff");
+
+    FlightState landing{};
+    landing.position_m.z = parameters.ground_clearance_m + 0.1;
+    landing.velocity_mps = {2.0, 0.0, -3.0};
+    if (!step_flight(landing, environment, parameters, FlightControl{}, 0.1))
+        return fail("ground test: landing step failed");
+    if (!landing.grounded ||
+        !nearly_equal(landing.position_m.z, parameters.ground_clearance_m) ||
+        !nearly_equal(landing.velocity_mps.z, 0.0))
+        return fail("ground test: descending bird did not settle on the contact plane");
+
+    FlightEnvironment invalid_environment = environment;
+    invalid_environment.ground_height_m =
+        std::numeric_limits<double>::quiet_NaN();
+    const FlightState before = landing;
+    if (step_flight(
+            landing, invalid_environment, parameters, FlightControl{}, 1.0 / 120.0))
+        return fail("ground test: non-finite ground height was accepted");
+    if (!nearly_equal(landing.position_m.z, before.position_m.z) ||
+        !landing.grounded)
+        return fail("ground test: rejected ground step modified the state");
+    return 0;
+}
+
 int test_stall_and_invalid_delta()
 {
     FlightState state{};
@@ -166,6 +221,7 @@ int main()
         test_wind_relative_velocity() != 0 ||
         test_wingbeat_thrust() != 0 ||
         test_fixed_step_integration() != 0 ||
+        test_ground_contact_takeoff_and_landing() != 0 ||
         test_control_torque_and_invalid_parameters() != 0 ||
         test_stall_and_invalid_delta() != 0)
     {
