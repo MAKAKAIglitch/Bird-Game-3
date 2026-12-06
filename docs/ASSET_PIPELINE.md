@@ -37,6 +37,16 @@ A successful inspection reports geometry, material, image, skeleton, and animati
 
 A synthetic animation fixture exercises LINEAR translation, STEP rotation, and CUBICSPLINE scale sampling: `tests/assets/animated_rig.gltf`. It is test data, not a production bird asset.
 
+## Bundled prototype asset
+
+`assets/prototype_pigeon.gltf` is an original, self-contained low-poly pigeon prototype under CC0 1.0. It has approximately 1,876 vertices, 2,960 triangles, four material groups, and five joints (body, left wing, right wing, tail, and head). The `flap_cycle` clip contains one full wingbeat and is synchronized to the flight simulation's 6 Hz phase. See [PROTOTYPE_PIGEON_LICENSE.md](../assets/PROTOTYPE_PIGEON_LICENSE.md) for provenance and license terms.
+
+Run it in the game with:
+
+    birdgame --model assets/prototype_pigeon.gltf
+
+The asset is a renderer/rigging prototype, not a final anatomical pigeon or feather-level model. It is included so contributors can test import, inverse-bind matrices, skinning, and animation without sourcing an external asset.
+
 ## Initial bird model requirements
 
 For a player bird, aim for:
