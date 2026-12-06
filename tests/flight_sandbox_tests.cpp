@@ -296,7 +296,9 @@ bool test_visual_wingbeat_amount_eases_in_and_out()
         return false;
     }
 
-    auto result = sandbox.advance(1.0 / 120.0);
+    // Leave half a fixed-step remainder so the rendered value interpolates
+    // between the previous and newly advanced envelope values.
+    auto result = sandbox.advance(1.5 / 120.0);
     const double first_amount = sandbox.interpolated_wingbeat_amount();
     if (!require(!result.invalid_input && !result.callback_failed,
                  "first wingbeat envelope step should advance") ||
@@ -327,7 +329,7 @@ bool test_visual_wingbeat_amount_eases_in_and_out()
     {
         return false;
     }
-    result = sandbox.advance(1.0 / 120.0);
+    result = sandbox.advance(1.5 / 120.0);
     const double released_amount = sandbox.interpolated_wingbeat_amount();
     if (!require(!result.invalid_input && !result.callback_failed,
                  "wingbeat release step should advance") ||
