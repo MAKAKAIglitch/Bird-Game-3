@@ -24,7 +24,7 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.21.0";
+constexpr std::string_view kVersion = "0.22.0";
 
 void print_cpu_features()
 {
