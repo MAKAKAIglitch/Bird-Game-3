@@ -138,6 +138,50 @@ struct GltfMeshPrimitive
     std::uint32_t mesh_node_index = kNoGltfNode;
 };
 
+enum class GltfAnimationInterpolation : std::uint8_t
+{
+    linear,
+    step,
+    cubic_spline
+};
+
+enum class GltfAnimationPath : std::uint8_t
+{
+    translation,
+    rotation,
+    scale
+};
+
+struct GltfAnimationChannel
+{
+    std::uint32_t node_index = kNoGltfNode;
+    GltfAnimationPath path = GltfAnimationPath::translation;
+    GltfAnimationInterpolation interpolation = GltfAnimationInterpolation::linear;
+    std::uint32_t components = 3;
+    std::vector<float> times;
+    // Values are stored as key_count * components floats.
+    std::vector<float> values;
+    // CUBICSPLINE tangents are stored separately, also key_count * components.
+    std::vector<float> in_tangents;
+    std::vector<float> out_tangents;
+};
+
+struct GltfAnimationClip
+{
+    std::string name;
+    float duration_seconds = 0.0F;
+    std::vector<GltfAnimationChannel> channels;
+};
+
+struct GltfAnimationPoseResult
+{
+    bool success = false;
+    std::string error;
+    // Column-major local and world transforms in the game's +Z-up basis.
+    std::vector<std::array<float, 16>> local_matrices;
+    std::vector<std::array<float, 16>> world_matrices;
+};
+
 struct GltfMeshData
 {
     std::vector<GltfMeshVertex> vertices;
@@ -148,6 +192,7 @@ struct GltfMeshData
     std::vector<GltfMeshMaterial> materials;
     std::vector<GltfRigNode> rig_nodes;
     std::vector<GltfMeshSkin> skins;
+    std::vector<GltfAnimationClip> animations;
     // The texture vector uses glTF texture indices; unreferenced entries are empty.
     std::vector<GltfMeshTexture> textures;
 };
@@ -167,4 +212,13 @@ struct GltfMeshResult
 // and animation playback are not yet implemented. Morph targets and secondary
 // joint/weight sets remain unsupported.
 GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& path);
+
+// Samples one imported animation at a time in seconds. Time is clamped by
+// default; loop=true wraps it over the clip duration. The result contains
+// local and hierarchy-composed world matrices for every imported rig node.
+GltfAnimationPoseResult sample_gltf_animation(
+    const GltfMeshData& mesh,
+    std::size_t animation_index,
+    float time_seconds,
+    bool loop = false);
 } // namespace bg3::assets
