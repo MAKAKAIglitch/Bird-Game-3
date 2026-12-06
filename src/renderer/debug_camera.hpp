@@ -34,7 +34,7 @@ public:
     [[nodiscard]] float pitch_rad() const noexcept;
 
 private:
-    Vec3f position_{8.0F, -12.0F, 7.0F};
+    Vec3f position_{3.0F, -5.0F, 5.0F};
     float yaw_rad_ = 2.15879893F;
     float pitch_rad_ = -0.39479112F;
     float movement_speed_mps_ = 9.0F;
