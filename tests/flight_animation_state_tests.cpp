@@ -137,6 +137,67 @@ bool test_non_finite_inputs_are_sanitized()
                    "reset should restore the idle state");
 }
 
+bool test_ground_contact_events_drive_one_shot_states()
+{
+    FlightAnimationStateController controller;
+    AeroTelemetry telemetry{};
+    telemetry.airspeed_mps = 12.0;
+
+    if (!require(controller.update(telemetry, 0.0, true) ==
+                     FlightAnimationState::idle,
+                 "grounded bird should select idle even with airspeed telemetry"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(
+                     telemetry, 1.0, false,
+                     bg3::simulation::FlightContactEvent::takeoff, false) ==
+                     FlightAnimationState::takeoff,
+                 "takeoff contact event should select takeoff animation"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(telemetry, 1.0, false,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   false) == FlightAnimationState::takeoff,
+                 "takeoff state should persist until its one-shot clip finishes"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(telemetry, 1.0, false,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   true) == FlightAnimationState::flapping,
+                 "finished takeoff should return to the airborne flight state"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(
+                     telemetry, 0.0, true,
+                     bg3::simulation::FlightContactEvent::landing, false) ==
+                     FlightAnimationState::landing,
+                 "landing contact event should select landing animation"))
+    {
+        return false;
+    }
+
+    if (!require(controller.update(telemetry, 0.0, true,
+                                   bg3::simulation::FlightContactEvent::none,
+                                   false) == FlightAnimationState::landing,
+                 "landing state should persist until its one-shot clip finishes"))
+    {
+        return false;
+    }
+
+    return require(controller.update(telemetry, 0.0, true,
+                                     bg3::simulation::FlightContactEvent::none,
+                                     true) == FlightAnimationState::idle,
+                   "finished landing should return to grounded idle");
+}
+
 bool test_state_names_are_stable()
 {
     return require(
@@ -154,7 +215,15 @@ bool test_state_names_are_stable()
            require(
                std::string_view(bg3::simulation::flight_animation_state_name(
                    FlightAnimationState::stalled)) == "STALL",
-               "stall label should be stable");
+               "stall label should be stable") &&
+           require(
+               std::string_view(bg3::simulation::flight_animation_state_name(
+                   FlightAnimationState::takeoff)) == "TAKEOFF",
+               "takeoff label should be stable") &&
+           require(
+               std::string_view(bg3::simulation::flight_animation_state_name(
+                   FlightAnimationState::landing)) == "LANDING",
+               "landing label should be stable");
 }
 } // namespace
 
@@ -163,6 +232,7 @@ int main()
     if (!test_idle_and_glide_use_airspeed_hysteresis() ||
         !test_flapping_uses_smoothed_weight_with_hysteresis() ||
         !test_stall_has_priority_and_recovers() ||
+        !test_ground_contact_events_drive_one_shot_states() ||
         !test_non_finite_inputs_are_sanitized() ||
         !test_state_names_are_stable())
     {
