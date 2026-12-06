@@ -105,5 +105,5 @@ The renderer now has an initial line-list graphics pipeline, GLSL-to-SPIR-V buil
 1. Verify Debug validation output and the complete renderer on Windows and Linux GPUs.
 2. Add GPU mesh and texture upload for runtime glTF assets.
 3. Add force debug visualization and tune the flight response against reference data.
-4. Add articulated wingbeat animation driven by the flight controls.
-5. Implement runtime glTF mesh/material upload and import the first detailed pigeon.
+4. Import a detailed bird rig and replace rigid-section debug wing motion with skeletal/feather articulation.
+5. Implement runtime glTF material/texture upload and import the first detailed pigeon.
