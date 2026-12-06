@@ -20,7 +20,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Render the first clear-color frame.
 - [x] Add swapchain recreation on window resize.
 - [ ] Add Vulkan validation-layer support for Debug builds.
-- [ ] Add a basic camera and debug geometry.
+- [ ] Verify the initial debug-line pipeline, camera controls, and shader build on Windows and Linux.
+- [x] Add the initial debug grid, world axes, wireframe bird placeholder, and free-fly camera controls (platform build verification pending).
 
 **Acceptance:** the game opens a window, selects a suitable GPU, and renders a stable frame on Windows and Linux. Platform testing is still required.
 
