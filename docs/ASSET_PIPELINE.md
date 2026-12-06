@@ -1,0 +1,77 @@
+# Bird asset pipeline
+
+## Supported interchange format
+
+The initial asset pipeline uses **glTF 2.0**:
+
+- Prefer .glb for sharing a self-contained model with embedded buffers and images.
+- .gltf is also supported when its referenced files are stored beside the model or in subfolders.
+- The model inspector parses mesh primitives, vertex attributes, materials, textures, image references, nodes, skins, joints, and animation channels.
+- The inspector validates buffer data and the glTF document structure. It does not decode image pixels, render the model, judge topology quality, or prove that the asset is legally reusable.
+
+The parser is cgltf 1.15 (MIT), pinned in CMake. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
+## Inspect a contribution
+
+Build the tool:
+
+    cmake -S . -B build -DBG3_BUILD_TOOLS=ON
+    cmake --build build --target bg3_asset_inspector --parallel 4
+
+Inspect a model:
+
+    ./build/bg3_asset_inspector path/to/bird.glb
+
+On Windows, run build/Release/bg3_asset_inspector.exe path/to/bird.glb.
+
+A successful inspection reports geometry, material, image, skeleton, and animation counts. Warnings are informative; they are not an automatic rejection. The asset must still be opened in Blender or a model viewer and reviewed visually.
+
+## Initial bird model requirements
+
+For a player bird, aim for:
+
+- One clear root node with a documented forward direction.
+- A body mesh with clean normals and texture coordinates.
+- Articulated left and right wings, tail, neck, and legs.
+- A skin with inverse bind matrices and JOINTS_0 / WEIGHTS_0 where skeletal deformation is used.
+- Animation clips for at least idle, takeoff, flapping flight, gliding, landing, and ground movement.
+- Separate material groups for body plumage, primary feathers, secondary feathers, beak, eyes, and feet where that improves shading or animation.
+- A sensible origin near the body's centre of mass or another documented rig reference.
+- Real-world scale or a documented scale factor.
+
+These are quality targets, not requirements for every environment asset.
+
+## Feather detail and performance
+
+Use detail where it is visible:
+
+- Primary and secondary flight feathers can be separate mesh elements or rigged feather cards.
+- Coverts and small contour feathers can use layered geometry, instancing, or normal/roughness textures.
+- Fine down should use material detail rather than thousands of independently simulated rigid bodies.
+- Keep wing deformation in the rig/animation system first. Per-feather physical simulation is a later, profile-driven feature.
+- Provide LODs for the bird body and feather groups before populating the world with many birds.
+
+## Coordinate and rig conventions
+
+The game simulation currently uses a right-handed world with +Z up and +X forward. glTF assets use the glTF 2.0 right-handed, Y-up convention. The runtime importer must apply one tested basis conversion consistently to positions, normals, tangents, joints, and animation transforms.
+
+For the first player bird, the asset pipeline will standardize the bird's forward direction to the game-space +X axis after conversion. The artist must document any model-specific correction rather than silently rotating individual meshes.
+
+## External resources and safety
+
+The asset inspector never executes model content. It restricts external buffer and image URIs to local files inside the model's directory, resolves symlinks before accepting them, rejects remote URLs and path traversal, and applies conservative file-size limits. Embedded data is bounded by the model-file size limit.
+
+Image payloads are inventoried but not decoded yet. The future runtime importer must preserve the same resource-path restrictions when it loads textures.
+
+## Licensing and provenance
+
+A technically valid model is not automatically reusable. Every contribution must include:
+
+- Original author or source.
+- Exact download or source URL.
+- License name and a copy/link to its terms.
+- Attribution text, when required.
+- Modifications made by the contributor.
+- Proof that the license permits redistribution in this repository and in forks.
+
+Do not submit ripped game assets or assets with unclear redistribution rights. See [ASSET_POLICY.md](ASSET_POLICY.md).
