@@ -49,7 +49,9 @@ bool FlightSandbox::set_controls(const FlightControl& controls) noexcept
     if (!std::isfinite(controls.wingbeat) ||
         !std::isfinite(controls.pitch) ||
         !std::isfinite(controls.roll) ||
-        !std::isfinite(controls.yaw))
+        !std::isfinite(controls.yaw) ||
+        !std::isfinite(controls.ground_throttle) ||
+        !std::isfinite(controls.ground_steer))
     {
         return false;
     }
