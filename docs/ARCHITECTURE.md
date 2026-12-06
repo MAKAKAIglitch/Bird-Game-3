@@ -41,6 +41,7 @@ These are logical boundaries; the source tree may evolve as implementation progr
 - **AI:** navigation, flocking, perception, behavior.
 - **Combat:** attack windows, contact events, damage, recovery.
 - **Audio:** spatial sound, bird calls, environment.
+- **Assets:** glTF/GLB parsing, mesh and skeleton inventory, material/texture references, runtime import, GPU upload.
 - **Tools:** asset validation, import, profiling, debugging.
 - **Networking:** future multiplayer synchronization; not part of the first prototype.
 
@@ -61,6 +62,10 @@ A reusable fixed-step accumulator lives under `src/simulation/fixed_step_clock.*
 The module is a tunable gameplay approximation, not CFD and not yet a biologically calibrated pigeon model. The default species-like parameters are placeholders for prototyping. Wing-stroke kinematics, dynamic stall, feather deformation, and unsteady airflow remain future work. See [FLIGHT_MODEL.md](FLIGHT_MODEL.md).
 
 The simulation library has no SDL, Vulkan, or Jolt dependency. Its aerodynamic and fixed-step clock tests can be configured independently so contributors can work on the flight model without installing graphics SDKs.
+
+## Asset pipeline
+
+The initial model interchange format is glTF 2.0 / GLB. The command-line inspector uses cgltf 1.15 (MIT) to parse documents and validate referenced buffers. It reports mesh, primitive, vertex-attribute, material, texture, image, skin, joint, and animation-channel counts. External resource URIs are restricted to the model directory; remote paths and directory traversal are rejected. The inspector does not yet decode images, upload GPU resources, render meshes, or prove asset licensing. See [ASSET_PIPELINE.md](ASSET_PIPELINE.md).
 
 ## CPU and SIMD strategy
 
