@@ -32,6 +32,13 @@ The validation layer is supplied by the Vulkan SDK or a distribution package; it
 
 Set `-DBG3_ENABLE_VULKAN_VALIDATION=OFF` to disable the feature at compile time. Release builds do not enable the validation layer. GitHub Actions runs the complete Linux game build and test suite in Debug and Release configurations, plus a Windows MSVC job for the platform-independent simulation and renderer tests. CI does not launch a graphical Vulkan session or build the Windows Vulkan executable.
 
+### Download the Linux build
+
+After a successful Linux Release job, open the repository's [Actions page](https://github.com/MAKAKAIglitch/Bird-Game-3/actions), select the successful **Build and test** run, and download the **bird-game-3-linux-x86_64** artifact from its Artifacts section. The artifact is a `.tar.gz` package containing `birdgame`, compiled SPIR-V shaders, the CC0 prototype pigeon, and license notices. Extract it and run `./birdgame` or `./birdgame --model assets/prototype_pigeon.gltf` from the extracted directory.
+
+The archive is not a self-contained Linux image: the target system still needs a Vulkan loader, a suitable GPU driver, and the normal desktop runtime libraries. The Vulkan SDK is needed to compile the project, not to run this package. Artifacts expire after seven days.
+ GitHub Actions runs the complete Linux game build and test suite in Debug and Release configurations, plus a Windows MSVC job for the platform-independent simulation and renderer tests. CI does not launch a graphical Vulkan session or build the Windows Vulkan executable.
+
 ## Build and test only the simulation module
 
 This configuration does not fetch SDL3, Jolt, or cgltf and does not require the Vulkan SDK. It is useful for contributors working on simulation math and tests.
