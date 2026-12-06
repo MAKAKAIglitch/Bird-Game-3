@@ -26,7 +26,7 @@ The repository currently contains:
 - SDL3 window creation and Vulkan instance/surface initialization.
 - GPU selection and a Vulkan logical device.
 - Swapchain, image views, render pass, framebuffers, command buffers, and frame synchronization.
-- A Vulkan debug-line graphics pipeline with a ground grid, world axes, and a wireframe bird placeholder.
+- A depth-tested Vulkan debug-line pipeline with a ground grid, world axes, and a wireframe bird placeholder.
 - A free-fly debug camera with WASD, vertical movement, boost, and right-mouse look controls.
 - GLSL-to-SPIR-V shader compilation through glslangValidator.
 - Swapchain recreation that rebuilds format-dependent graphics pipeline resources.
@@ -38,7 +38,7 @@ The repository currently contains:
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, aerodynamic, fixed-step clock, and glTF asset test executables.
 
-There is **not yet an imported 3D bird model, playable bird, or complete game build**. The visible bird is only a wireframe debug placeholder; the aerodynamic module and asset inspector are not yet connected to a rendered character. The next renderer milestone is depth-tested 3D geometry, validation layers, and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
+There is **not yet an imported 3D bird model, playable bird, or complete game build**. The visible bird is only a wireframe debug placeholder; the aerodynamic module and asset inspector are not yet connected to a rendered character. The next renderer milestone is Vulkan validation layers and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
