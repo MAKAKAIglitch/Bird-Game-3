@@ -1035,6 +1035,121 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
         }
     }
 
+    result.mesh.materials.resize(data->materials_count + 1U);
+    result.mesh.textures.resize(data->textures_count);
+    std::vector<std::uint8_t> referenced_textures(data->textures_count, 0U);
+
+    const auto assign_texture = [&](
+        const cgltf_texture_view& texture_view,
+        std::uint32_t& output_index) -> bool
+    {
+        if (texture_view.texture == nullptr)
+        {
+            output_index = kNoGltfTexture;
+            return true;
+        }
+
+        if (texture_view.texcoord != 0 || texture_view.has_transform)
+        {
+            result.error =
+                "Only TEXCOORD_0 without KHR_texture_transform is supported for glTF PBR textures.";
+            return false;
+        }
+
+        const cgltf_size texture_index =
+            cgltf_texture_index(data.get(), texture_view.texture);
+        if (texture_index >= data->textures_count ||
+            texture_index >= kNoGltfTexture)
+        {
+            result.error = "A glTF material references a texture outside the document.";
+            return false;
+        }
+
+        output_index = static_cast<std::uint32_t>(texture_index);
+        referenced_textures[texture_index] = 1U;
+        return true;
+    };
+
+    for (cgltf_size index = 0; index < data->materials_count; ++index)
+    {
+        const cgltf_material& source_material = data->materials[index];
+        GltfMeshMaterial& material = result.mesh.materials[index + 1U];
+
+        if (source_material.has_pbr_specular_glossiness || source_material.unlit)
+        {
+            result.error =
+                "KHR_materials_pbrSpecularGlossiness and KHR_materials_unlit are not supported by the runtime renderer.";
+            return result;
+        }
+        if (source_material.alpha_mode == cgltf_alpha_mode_blend)
+        {
+            result.error =
+                "BLEND alpha materials are not supported by the current opaque runtime pipeline; OPAQUE and MASK are supported.";
+            return result;
+        }
+
+        const cgltf_pbr_metallic_roughness& pbr =
+            source_material.pbr_metallic_roughness;
+        for (std::size_t component = 0; component < material.base_color_factor.size(); ++component)
+        {
+            const float value = pbr.base_color_factor[component];
+            if (!std::isfinite(value) || value < 0.0F || value > 1.0F)
+            {
+                result.error = "A PBR baseColorFactor component is outside the [0, 1] range.";
+                return result;
+            }
+            material.base_color_factor[component] = value;
+        }
+
+        material.metallic_factor = pbr.metallic_factor;
+        material.roughness_factor = pbr.roughness_factor;
+        material.double_sided = source_material.double_sided;
+        material.alpha_mask = source_material.alpha_mode == cgltf_alpha_mode_mask;
+        material.alpha_cutoff = source_material.alpha_cutoff;
+
+        if (!std::isfinite(material.metallic_factor) ||
+            material.metallic_factor < 0.0F || material.metallic_factor > 1.0F ||
+            !std::isfinite(material.roughness_factor) ||
+            material.roughness_factor < 0.0F || material.roughness_factor > 1.0F ||
+            !std::isfinite(material.alpha_cutoff) ||
+            material.alpha_cutoff < 0.0F || material.alpha_cutoff > 1.0F)
+        {
+            result.error = "PBR metallic, roughness, or alpha-cutoff values are outside their valid range.";
+            return result;
+        }
+
+        if (!assign_texture(
+                pbr.base_color_texture, material.base_color_texture) ||
+            !assign_texture(
+                pbr.metallic_roughness_texture,
+                material.metallic_roughness_texture))
+        {
+            return result;
+        }
+    }
+
+    std::uint64_t total_compressed_texture_bytes = 0;
+    std::uint64_t total_decoded_texture_bytes = 0;
+    for (cgltf_size index = 0; index < data->textures_count; ++index)
+    {
+        if (referenced_textures[index] == 0U)
+        {
+            continue;
+        }
+
+        if (!decode_gltf_texture(
+                data->textures[index],
+                model_directory,
+                result.mesh.textures[index],
+                total_compressed_texture_bytes,
+                total_decoded_texture_bytes,
+                result.error))
+        {
+            result.mesh = {};
+            return result;
+        }
+    }
+
     using Matrix = std::array<float, 16>;
     constexpr Matrix kIdentity{
         1.0F, 0.0F, 0.0F, 0.0F,
@@ -1229,6 +1344,21 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
             {
                 return fail("The active scene exceeds the 4 million vertex import limit.");
             }
+            std::uint32_t material_index = 0;
+            if (primitive.material != nullptr)
+            {
+                const cgltf_size source_material_index =
+                    cgltf_material_index(data.get(), primitive.material);
+                if (source_material_index >= data->materials_count ||
+                    source_material_index + 1U >= result.mesh.materials.size())
+                {
+                    return fail("A mesh primitive references a material outside the document.");
+                }
+                material_index =
+                    static_cast<std::uint32_t>(source_material_index + 1U);
+            }
+            const GltfMeshMaterial& material =
+                result.mesh.materials[material_index];
             if (normal_accessor != nullptr &&
                 (normal_accessor->type != cgltf_type_vec3 ||
                  normal_accessor->count != position_accessor->count))
@@ -1240,6 +1370,12 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                  texcoord_accessor->count != position_accessor->count))
             {
                 return fail("A TEXCOORD_0 accessor must be VEC2 with the same count as POSITION.");
+            }
+            if ((material.base_color_texture != kNoGltfTexture ||
+                 material.metallic_roughness_texture != kNoGltfTexture) &&
+                texcoord_accessor == nullptr)
+            {
+                return fail("A material uses a texture but its primitive has no TEXCOORD_0 accessor.");
             }
 
             if (visit.node->weights_count != 0)
@@ -1407,6 +1543,15 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 GltfMeshVertex vertex{};
                 // glTF is right-handed Y-up; the game uses right-handed Z-up.
                 vertex.position = {world_x, -world_z, world_y};
+                vertex.base_color = material.base_color_factor;
+                vertex.metallic_roughness = {
+                    material.metallic_factor,
+                    material.roughness_factor
+                };
+                vertex.material_options = {
+                    material.alpha_mask ? 1.0F : 0.0F,
+                    material.alpha_cutoff
+                };
 
                 if (normal_accessor != nullptr)
                 {
@@ -1466,6 +1611,7 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 generated_normal_sums.push_back({0.0F, 0.0F, 0.0F});
             }
 
+            const std::size_t first_index = result.mesh.indices.size();
             for (std::size_t index = 0; index < triangle_indices.size(); index += 3U)
             {
                 std::uint32_t first = triangle_indices[index];
@@ -1488,6 +1634,12 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 result.mesh.indices.push_back(
                     static_cast<std::uint32_t>(base_vertex) + third);
             }
+
+            result.mesh.primitives.push_back({
+                static_cast<std::uint32_t>(first_index),
+                static_cast<std::uint32_t>(triangle_indices.size()),
+                material_index
+            });
         }
     }
 
