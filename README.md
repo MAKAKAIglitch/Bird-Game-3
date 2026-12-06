@@ -37,6 +37,7 @@ The repository currently contains:
 - A dependency-free aerodynamic simulation module with lift, drag, gravity, average wingbeat thrust, a simple stall model, and pitch/roll/yaw control torques.
 - A bounded fixed-step clock with a 120 Hz default, catch-up limits, dropped-time reporting, and render interpolation alpha.
 - A flight-sandbox test suite covering input bounds, simulation advancement, render-rate independence, and interpolation.
+- Live flight telemetry in the window title: airspeed, altitude, angle of attack, and stall state.
 - A pinned cgltf 1.15 model parser and a command-line glTF/GLB asset inspector.
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
