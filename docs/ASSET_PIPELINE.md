@@ -7,7 +7,10 @@ The initial asset pipeline uses **glTF 2.0**:
 - Prefer .glb for sharing a self-contained model with embedded buffers and images.
 - .gltf is also supported when its referenced files are stored beside the model or in subfolders.
 - The model inspector parses mesh primitives, vertex attributes, materials, textures, image references, nodes, skins, joints, and animation channels. A first CPU runtime importer also flattens the active scene's triangle lists, strips, and fans, bakes node transforms, converts glTF Y-up coordinates to game Z-up, and generates normals when they are absent.
-- The inspector validates buffer data and the glTF document structure. It reports required glTF extensions that the game runtime does not decode yet. It does not decode image pixels, render the model, judge topology quality, or prove that the asset is legally reusable.
+- The runtime importer preserves per-primitive material ranges and imports glTF metallic-roughness factors, base-color factors, double-sided state, and alpha masks. It decodes PNG/JPEG base-color and metallic-roughness images from local files, base64 data URIs, or embedded buffer views.
+- The Vulkan path uploads base-color images as sRGB and metallic-roughness images as linear UNORM textures, creates per-material descriptor sets, and draws each primitive with its selected material. The shader is a compact direct-lighting approximation, not the complete glTF reference PBR model or image-based lighting.
+- Only TEXCOORD_0 without KHR_texture_transform is supported for these texture slots. OPAQUE and MASK are supported; BLEND materials are rejected by the current pipeline. Normal, occlusion, and emissive maps, mipmap generation, Basis Universal, WebP, skeletal deformation, morph targets, and animation remain unsupported.
+- The importer limits compressed images to 64 MiB each, total compressed textures to 256 MiB, total decoded RGBA8 images to 256 MiB, and dimensions to 8192 × 8192. It does not judge topology quality or prove that an asset is legally reusable.
 
 The parser is cgltf 1.15 (MIT), and PNG/JPEG decoding uses stb_image pinned to an immutable upstream commit (MIT option); both are fetched by CMake. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
@@ -28,7 +31,7 @@ Load active-scene triangle geometry on the CPU and report its bounds:
 
 On Windows, run build-assets/Release/bg3_asset_inspector.exe path/to/bird.glb.
 
-A successful inspection reports geometry, material, image, skeleton, and animation counts. The `--mesh` mode additionally decodes supported static triangle geometry, bakes node transforms, and prints vertex/index counts and Z-up bounds; it does not render the model. Warnings are informative; they are not an automatic rejection. The asset must still be opened in Blender or a model viewer and reviewed visually.
+A successful inspection reports geometry, material, image, skeleton, and animation counts. The `--mesh` mode decodes supported static triangle geometry, imports PBR factors and referenced PNG/JPEG maps, bakes node transforms, and prints vertex/index counts, primitive/material/texture counts, and Z-up bounds. It is a CPU import report; use `birdgame --model` to exercise Vulkan upload and rendering. Warnings are informative; they are not an automatic rejection. The asset must still be opened in Blender or a model viewer and reviewed visually.
 
 ## Initial bird model requirements
 
@@ -65,7 +68,7 @@ For the first player bird, the asset pipeline will standardize the bird's forwar
 
 The asset inspector never executes model content. It restricts external buffer and image URIs to local files inside the model's directory, resolves symlinks before accepting them, rejects remote URLs and path traversal, and applies conservative file-size limits. Embedded data is bounded by the model-file size limit.
 
-External image URIs are percent-decoded, canonicalized, and restricted to the model directory; remote paths and directory traversal are rejected. The runtime importer limits each compressed image to 64 MiB, total compressed textures to 256 MiB, total decoded RGBA8 textures to 256 MiB, and dimensions to 8192 × 8192. Only PNG and JPEG signatures are accepted.
+External image URIs are percent-decoded, canonicalized, and restricted to the model directory; remote paths and directory traversal are rejected. Image signatures and MIME types are checked before PNG/JPEG decoding. External texture files are subject to the same directory restriction as glTF buffers.
 
 ## Licensing and provenance
 
