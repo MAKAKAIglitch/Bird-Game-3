@@ -1341,7 +1341,7 @@ bool VulkanRenderer::create_debug_vertex_buffer()
         !range_is_valid(rightWingFirstVertex, rightWingVertexCount) ||
         !range_is_valid(birdTailFirstVertex, birdTailVertexCount))
     {
-        std::cerr << "Bird debug geometry contains an invalid draw range.\\n";
+        std::cerr << "Bird debug geometry contains an invalid draw range.\n";
         cleanup_debug_geometry();
         return false;
     }
