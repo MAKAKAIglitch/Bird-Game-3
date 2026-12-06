@@ -2,40 +2,103 @@
 
 ## Current state
 
-The repository currently contains a small dependency-free C++20 bootstrap. It verifies that the compiler and CMake setup work; it is not a game build and does not render a window yet.
+The repository contains an early C++20 Vulkan bootstrap. It creates an SDL3 Vulkan window, creates a Vulkan instance and presentation surface, enumerates GPUs, and selects a graphics queue that can present to the window.
+
+It does **not** create a swapchain or render a 3D frame yet. Jolt Physics is fetched and linked as the rigid-body/collision dependency; the bird flight model is not implemented yet.
 
 ## Requirements
 
 - CMake 3.24 or newer.
-- A C++20 compiler:
-  - MSVC 2022 or newer.
-  - GCC 11 or newer.
-  - Clang 14 or newer.
+- Git.
+- C++20 compiler:
+  - Windows: Visual Studio 2022 (MSVC).
+  - Linux: GCC 12+ or Clang 16+.
+- Vulkan SDK or system Vulkan development packages, including headers and loader.
 
-## Build
+## Linux (Fedora)
 
-From the repository root:
+Install the build tools and Vulkan development files:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release
+sudo dnf install git cmake gcc-c++ ninja-build vulkan-headers vulkan-loader-devel
+```
+
+If your distribution does not provide the Vulkan development package names above, install the official LunarG Vulkan SDK for your distribution.
+
+Configure and build:
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
 ```
 
-On multi-configuration generators such as Visual Studio, use:
+Run the Vulkan bootstrap:
 
 ```sh
+./build/birdgame
+```
+
+It should open a window and print the detected Vulkan GPU and graphics/presentation queue family in the terminal. Close the window to exit.
+
+## Windows
+
+Install Visual Studio 2022 with the Desktop development with C++ workload, CMake, Git, and the official Vulkan SDK from LunarG.
+
+Open a Developer PowerShell in the repository root:
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel 4
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Run the bootstrap:
+Run:
 
-```sh
-./build/birdgame --version
+```powershell
+.\build\Release\birdgame.exe
 ```
 
-On Windows, the executable is normally `build/Release/birdgame.exe` with Visual Studio generators, or `build/birdgame.exe` with single-configuration generators.
+The Vulkan SDK installer normally configures the VULKAN_SDK environment variable. If CMake cannot find Vulkan, verify that the SDK is installed and that the current terminal sees that variable.
+
+## Useful options
+
+Disable Jolt fetching temporarily (for a quick SDL/Vulkan bootstrap build):
+
+```sh
+cmake -S . -B build -DBG3_BUILD_JOLT=OFF
+```
+
+Build Jolt specifically for AVX2/FMA-capable CPUs:
+
+```sh
+cmake -S . -B build-avx2 -DBG3_JOLT_AVX2=ON
+```
+
+The AVX2 option is OFF by default. It changes the Jolt build target and must only be enabled when building for machines that support those CPU instructions. It is not a runtime-dispatched universal binary. AVX-512 remains disabled.
+
+Run the lightweight self-test without opening a window:
+
+```sh
+./build/birdgame --self-test
+```
+
+On Windows, use the corresponding executable path under the selected build configuration.
 
 ## Dependencies
 
-No third-party runtime dependencies are currently required. Vulkan, physics, windowing, and asset libraries will be added only after the engine strategy is selected and their upstream health, license, and integration cost have been checked.
+CMake FetchContent downloads pinned releases from official upstream repositories:
+
+- SDL 3.4.22 — window/input and Vulkan surface integration.
+- Jolt Physics 5.7.0 — rigid-body physics and collision detection.
+
+Vulkan headers and loader come from the system Vulkan SDK / development packages.
+
+See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for upstream links and license details.
+
+## Troubleshooting
+
+- **Vulkan package not found:** install the Vulkan SDK/development package and rerun CMake from a fresh build directory.
+- **No Vulkan physical device:** update/install the GPU vendor driver and verify that the Vulkan loader can see the driver.
+- **Window creation fails:** check SDL's error printed to the terminal and confirm the desktop session supports Vulkan.
+- **Dependency download fails:** check Git connectivity and retry CMake configuration. Dependencies are not vendored into the repository.
