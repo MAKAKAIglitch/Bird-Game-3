@@ -1428,6 +1428,17 @@ bool VulkanRenderer::create_force_vertex_buffers()
             return false;
         }
 
+        result = vkMapMemory(
+            device_, forceVertexMemories_[index], 0, VK_WHOLE_SIZE, 0,
+            &forceVertexMapped_[index]);
+        if (result != VK_SUCCESS || forceVertexMapped_[index] == nullptr)
+        {
+            std::cerr << "Mapping aerodynamic debug vertex memory failed with VkResult "
+                      << result << '\n';
+            cleanup_force_vertex_buffers();
+            return false;
+        }
+
         VkPhysicalDeviceMemoryProperties memoryProperties{};
         vkGetPhysicalDeviceMemoryProperties(physicalDevice_, &memoryProperties);
         forceVertexMemoryCoherent_[index] =
@@ -1499,19 +1510,18 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
         return true;
     }
 
-    const VkDeviceSize writeSize =
-        static_cast<VkDeviceSize>(vertexCount) * sizeof(DebugVertex);
-    void* mapped = nullptr;
-    VkResult result = vkMapMemory(
-        device_, forceVertexMemories_[frame_index], 0, VK_WHOLE_SIZE, 0, &mapped);
-    if (result != VK_SUCCESS || mapped == nullptr)
+    if (forceVertexMapped_[frame_index] == nullptr)
     {
-        std::cerr << "Mapping aerodynamic debug vertex memory failed with VkResult "
-                  << result << '\n';
+        std::cerr << "Aerodynamic debug vertex memory is not mapped.\\n";
         return false;
     }
 
-    std::memcpy(mapped, vertices.data(), static_cast<std::size_t>(writeSize));
+    const VkDeviceSize writeSize =
+        static_cast<VkDeviceSize>(vertexCount) * sizeof(DebugVertex);
+    std::memcpy(
+        forceVertexMapped_[frame_index],
+        vertices.data(),
+        static_cast<std::size_t>(writeSize));
     if (!forceVertexMemoryCoherent_[frame_index])
     {
         VkMappedMemoryRange range{};
@@ -1524,12 +1534,10 @@ bool VulkanRenderer::update_force_vertex_buffer(std::uint32_t frame_index)
         {
             std::cerr << "Flushing aerodynamic debug vertex memory failed with VkResult "
                       << result << '\n';
-            vkUnmapMemory(device_, forceVertexMemories_[frame_index]);
             return false;
         }
     }
 
-    vkUnmapMemory(device_, forceVertexMemories_[frame_index]);
     forceVertexCounts_[frame_index] = vertexCount;
     return true;
 }
@@ -1997,6 +2005,11 @@ void VulkanRenderer::cleanup_force_vertex_buffers() noexcept
 
     for (std::uint32_t index = 0; index < kFramesInFlight; ++index)
     {
+        if (forceVertexMapped_[index] != nullptr)
+        {
+            vkUnmapMemory(device_, forceVertexMemories_[index]);
+            forceVertexMapped_[index] = nullptr;
+        }
         if (forceVertexBuffers_[index] != VK_NULL_HANDLE)
         {
             vkDestroyBuffer(device_, forceVertexBuffers_[index], nullptr);
