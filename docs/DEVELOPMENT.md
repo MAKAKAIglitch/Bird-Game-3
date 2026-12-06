@@ -14,7 +14,7 @@ A dependency-free aerodynamic module and bounded fixed-step clock have separate 
   - Windows: Visual Studio 2022 (MSVC).
   - Linux: GCC 12+ or Clang 16+.
 - Vulkan SDK or system Vulkan development packages, including headers and loader, for the game executable.
-- GLSL shader compiler: glslangValidator. The LunarG Vulkan SDK includes these tools.
+- GLSL shader compiler: glslangValidator. The LunarG Vulkan SDK includes glslangValidator.
 
 ## Build and test only the simulation module
 
