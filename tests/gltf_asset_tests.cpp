@@ -991,6 +991,23 @@ int test_semantic_flight_animation_crossfades()
         return fail("non-finite ground speed was not rejected by the flight animator");
     }
 
+    bg3::assets::GltfFlightAnimator reverse_walk_animator(clips);
+    auto reverse_walk_pose = reverse_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, -2.0);
+    reverse_walk_pose = reverse_walk_animator.update(
+        mesh, bind_pose, bg3::assets::GltfFlightAnimationRole::ground_walk,
+        0.10, 0.0, 1.0, -2.0);
+    const auto reverse_walk_target = bg3::assets::sample_gltf_animation(
+        mesh, clips.ground_walk,
+        mesh.animations[clips.ground_walk].duration_seconds * 0.6F,
+        true);
+    if (!reverse_walk_pose.success || !reverse_walk_target.success ||
+        !same_pose(reverse_walk_pose, reverse_walk_target))
+    {
+        return fail("reverse taxi speed should play the ground-walk clip backwards");
+    }
+
     const auto flap_target = bg3::assets::sample_gltf_animation(
         mesh, clips.flap,
         static_cast<float>(mesh.animations[clips.flap].duration_seconds * 0.5F),
