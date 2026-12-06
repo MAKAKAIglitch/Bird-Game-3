@@ -1130,6 +1130,33 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
                 "KHR_materials_pbrSpecularGlossiness and KHR_materials_unlit are not supported by the runtime renderer.";
             return result;
         }
+        if (source_material.has_clearcoat ||
+            source_material.has_transmission ||
+            source_material.has_volume ||
+            source_material.has_ior ||
+            source_material.has_specular ||
+            source_material.has_sheen ||
+            source_material.has_emissive_strength ||
+            source_material.has_iridescence ||
+            source_material.has_diffuse_transmission ||
+            source_material.has_anisotropy ||
+            source_material.has_dispersion)
+        {
+            result.error =
+                "Extended KHR_materials PBR properties are not supported by the current runtime renderer.";
+            return result;
+        }
+        if (source_material.normal_texture.texture != nullptr ||
+            source_material.occlusion_texture.texture != nullptr ||
+            source_material.emissive_texture.texture != nullptr ||
+            source_material.emissive_factor[0] != 0.0F ||
+            source_material.emissive_factor[1] != 0.0F ||
+            source_material.emissive_factor[2] != 0.0F)
+        {
+            result.error =
+                "Normal, occlusion, and emissive material data is not supported by the current runtime renderer.";
+            return result;
+        }
         if (source_material.alpha_mode == cgltf_alpha_mode_blend)
         {
             result.error =
