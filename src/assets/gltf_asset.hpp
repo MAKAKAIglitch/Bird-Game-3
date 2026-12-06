@@ -215,10 +215,11 @@ struct GltfMeshResult
 // Loads triangle geometry from the active glTF scene. Node transforms are
 // baked into vertices and positions/normals are converted from glTF Y-up to
 // the game's +Z-up coordinate system. Metallic-roughness materials and
-// PNG/JPEG textures are decoded. Skin hierarchy, inverse bind matrices, and
-// four JOINTS_0/WEIGHTS_0 influences are imported on the CPU; GPU deformation
-// and animation playback are not yet implemented. Morph targets and secondary
-// joint/weight sets remain unsupported.
+// PNG/JPEG textures are decoded. Skin hierarchy, inverse bind matrices,
+// and four JOINTS_0/WEIGHTS_0 influences are imported for Vulkan vertex skinning.
+// TRS animation clips are sampled on the CPU and connected to per-frame GPU joint
+// palettes. GPU runtime validation, morph targets, and secondary influence sets
+// remain pending.
 GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& path);
 
 // Samples one imported animation at a time in seconds. Time is clamped by
