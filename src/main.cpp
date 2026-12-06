@@ -6,6 +6,7 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <iostream>
 #include <string_view>
 
@@ -74,15 +75,23 @@ int run_application()
         }
         else
         {
-            std::cout << "Rendering the first Vulkan clear-color frame. "
-                         "Close the window to exit.\n";
+            std::cout << "Rendering the Bird Game 3 Vulkan debug scene.\n"
+                         "Controls: WASD move, Space/Ctrl vertical, Shift boost, "
+                         "hold right mouse to look, Escape releases mouse.\n";
 
             bool running = true;
             SDL_Event event{};
+            auto previousFrame = std::chrono::steady_clock::now();
             while (running)
             {
+                const auto currentFrame = std::chrono::steady_clock::now();
+                const float deltaTime = std::chrono::duration<float>(
+                    currentFrame - previousFrame).count();
+                previousFrame = currentFrame;
+
                 while (SDL_PollEvent(&event))
                 {
+                    renderer.process_event(event);
                     if (event.type == SDL_EVENT_QUIT)
                     {
                         running = false;
@@ -92,6 +101,8 @@ int run_application()
                         renderer.notify_window_resized();
                     }
                 }
+
+                renderer.update_camera(deltaTime);
 
                 if (running && !renderer.draw_frame())
                 {
