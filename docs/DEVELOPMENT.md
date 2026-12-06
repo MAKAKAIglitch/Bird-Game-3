@@ -88,7 +88,11 @@ Run the Vulkan debug scene:
 
     ./build/birdgame
 
-Run with a static glTF/GLB mesh:
+Run with the repository's embedded test triangle:
+
+    ./build/birdgame --model tests/assets/minimal_triangle.gltf
+
+Run with another static glTF/GLB mesh:
 
     ./build/birdgame --model path/to/bird.glb
 
