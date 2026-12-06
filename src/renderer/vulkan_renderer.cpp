@@ -1339,9 +1339,18 @@ bool VulkanRenderer::create_debug_vertex_buffer()
     if (!range_is_valid(birdFirstVertex, birdBodyVertexCount) ||
         !range_is_valid(leftWingFirstVertex, leftWingVertexCount) ||
         !range_is_valid(rightWingFirstVertex, rightWingVertexCount) ||
-        !range_is_valid(birdTailFirstVertex, birdTailVertexCount))
+        !range_is_valid(birdTailFirstVertex, birdTailVertexCount) ||
+        (birdFirstVertex % 2U) != 0U ||
+        (birdBodyVertexCount % 2U) != 0U ||
+        (leftWingVertexCount % 2U) != 0U ||
+        (rightWingVertexCount % 2U) != 0U ||
+        (birdTailVertexCount % 2U) != 0U ||
+        birdFirstVertex + birdBodyVertexCount != leftWingFirstVertex ||
+        leftWingFirstVertex + leftWingVertexCount != rightWingFirstVertex ||
+        rightWingFirstVertex + rightWingVertexCount != birdTailFirstVertex ||
+        birdTailFirstVertex + birdTailVertexCount != debugVertexCount_)
     {
-        std::cerr << "Bird debug geometry contains an invalid draw range.\n";
+        std::cerr << "Bird debug geometry contains invalid or non-contiguous line ranges.\n";
         cleanup_debug_geometry();
         return false;
     }
