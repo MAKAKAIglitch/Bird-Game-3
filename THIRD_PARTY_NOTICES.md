@@ -6,6 +6,7 @@ Bird Game 3 fetches the following dependencies at CMake configure time. Versions
 |---|---|---|---|---|
 | SDL | 3.4.22 (release-3.4.22) | https://github.com/libsdl-org/SDL | zlib | Window creation, input, Vulkan surface integration |
 | cgltf | 1.15 (v1.15) | https://github.com/jkuhlmann/cgltf | MIT | glTF 2.0 / GLB parsing for model inspection and import |
+| stb | commit `6b5799bae8a1fe3792691ef4b72ae26434c3e799` | https://github.com/nothings/stb | Public domain or MIT (choose MIT) | PNG/JPEG decoding for glTF base-color images |
 | Jolt Physics | 5.7.0 (v5.7.0) | https://github.com/jrouwe/JoltPhysics | MIT | Rigid-body physics and collision detection |
 | Vulkan headers/loader | System Vulkan SDK or distribution packages | https://github.com/KhronosGroup/Vulkan-Headers and https://github.com/KhronosGroup/Vulkan-Loader | Apache 2.0 (Khronos Vulkan components; see upstream notices) | Graphics API headers and loader |
 
@@ -16,6 +17,8 @@ Dependency metadata was checked against the official upstream repositories and r
 - SDL upstream repository: https://github.com/libsdl-org/SDL
 - SDL 3.4.22 release: https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22
 - cgltf upstream repository: https://github.com/jkuhlmann/cgltf
+- stb upstream repository: https://github.com/nothings/stb
+- stb pinned commit: https://github.com/nothings/stb/commit/6b5799bae8a1fe3792691ef4b72ae26434c3e799
 - cgltf 1.15 release: https://github.com/jkuhlmann/cgltf/releases/tag/v1.15
 - Jolt upstream repository: https://github.com/jrouwe/JoltPhysics
 - Jolt 5.7.0 release: https://github.com/jrouwe/JoltPhysics/releases/tag/v5.7.0
