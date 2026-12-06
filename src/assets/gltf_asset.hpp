@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <string>
@@ -51,4 +52,31 @@ struct GltfAssetResult
 // External buffers and images are restricted to files inside the model folder.
 // Image payloads are inventoried but not decoded by this tool.
 GltfAssetResult inspect_gltf_asset(const std::filesystem::path& path);
+
+struct GltfMeshVertex
+{
+    std::array<float, 3> position{};
+    std::array<float, 3> normal{};
+    std::array<float, 2> texcoord{};
+};
+
+struct GltfMeshData
+{
+    std::vector<GltfMeshVertex> vertices;
+    // Runtime scene geometry is flattened into a triangle list.
+    std::vector<std::uint32_t> indices;
+};
+
+struct GltfMeshResult
+{
+    bool success = false;
+    std::string error;
+    GltfMeshData mesh;
+};
+
+// Loads triangle geometry from the active glTF scene. Node transforms are
+// baked into vertices and positions/normals are converted from glTF Y-up to
+// the game's +Z-up coordinate system. Materials, textures, morph targets,
+// skeletal deformation, and GPU upload are not part of this first importer.
+GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& path);
 } // namespace bg3::assets
