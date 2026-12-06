@@ -1,0 +1,44 @@
+# Build directories
+/build/
+/out/
+/cmake-build-*/
+/CMakeFiles/
+/CMakeCache.txt
+/Testing/
+
+# Generated build files
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+*.pdb
+*.ilk
+*.pch
+
+# IDE and editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+*~
+
+# Generated project files
+compile_commands.json
+.cache/
+
+# Logs and crash dumps
+*.log
+*.dmp
+*.core
+
+# Temporary files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
