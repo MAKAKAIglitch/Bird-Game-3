@@ -595,8 +595,8 @@ int test_prototype_pigeon_asset()
     if (!inspected.success ||
         inspected.report.meshes != 1 ||
         inspected.report.skins != 1 ||
-        inspected.report.animations != 6 ||
-        inspected.report.animation_channels != 25)
+        inspected.report.animations != 7 ||
+        inspected.report.animation_channels != 30)
     {
         std::cerr << "Pigeon inspection error: " << inspected.error << '\n';
         return fail("prototype pigeon inventory is incorrect");
@@ -619,14 +619,16 @@ int test_prototype_pigeon_asset()
         mesh.skins.size() != 1U ||
         mesh.skins[0].joint_node_indices !=
             std::vector<std::uint32_t>{1U, 2U, 3U, 4U, 5U} ||
-        mesh.animations.size() != 6U ||
+        mesh.animations.size() != 7U ||
         mesh.animations[0].name != "flap_cycle" ||
         mesh.animations[0].channels.size() != 2U ||
         mesh.animations[1].name != "idle_loop" ||
         mesh.animations[2].name != "glide_loop" ||
         mesh.animations[3].name != "stall_loop" ||
         mesh.animations[4].name != "takeoff" ||
-        mesh.animations[5].name != "landing")
+        mesh.animations[5].name != "landing" ||
+        mesh.animations[6].name != "ground_walk_loop" ||
+        mesh.animations[6].channels.size() != 5U)
     {
         return fail("prototype pigeon geometry, materials, rig, or flap clip is incomplete");
     }
@@ -700,9 +702,9 @@ int test_prototype_pigeon_asset()
         }
     }
 
-    const std::array<std::string_view, 6> expected_clip_names{
+    const std::array<std::string_view, 7> expected_clip_names{
         "flap_cycle", "idle_loop", "glide_loop",
-        "stall_loop", "takeoff", "landing"
+        "stall_loop", "takeoff", "landing", "ground_walk_loop"
     };
     for (std::size_t clip_index = 0; clip_index < expected_clip_names.size(); ++clip_index)
     {
@@ -728,7 +730,8 @@ int test_prototype_pigeon_asset()
         discovered_clips.glide != 2U ||
         discovered_clips.stall != 3U ||
         discovered_clips.takeoff != 4U ||
-        discovered_clips.landing != 5U)
+        discovered_clips.landing != 5U ||
+        discovered_clips.ground_walk != 6U)
     {
         return fail("runtime clip discovery did not find every bundled pigeon animation");
     }
@@ -779,7 +782,8 @@ int test_semantic_flight_animation_crossfades()
     const bg3::assets::GltfFlightAnimationClips clips =
         bg3::assets::discover_gltf_flight_animation_clips(mesh);
     if (clips.idle != 1U || clips.flap != 0U || clips.glide != 2U ||
-        clips.stall != 3U || clips.takeoff != 4U || clips.landing != 5U)
+        clips.stall != 3U || clips.takeoff != 4U || clips.landing != 5U ||
+        clips.ground_walk != 6U)
     {
         return fail("semantic animator did not discover the six bundled clips");
     }
