@@ -86,6 +86,10 @@ int run_application()
                     {
                         running = false;
                     }
+                    else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+                    {
+                        renderer.notify_window_resized();
+                    }
                 }
 
                 if (running && !renderer.draw_frame())
