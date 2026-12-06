@@ -33,3 +33,13 @@ Before adding any dependency or asset:
 5. Record the dependency and purpose here.
 
 This file is a project dependency record, not legal advice.
+
+
+## Build-time tools
+
+The game build requires the Khronos `glslangValidator` executable to compile project GLSL files into SPIR-V. It is installed from the system package manager or the LunarG Vulkan SDK; Bird Game 3 does not bundle or redistribute the compiler.
+
+- Upstream: https://github.com/KhronosGroup/glslang
+- Repository status checked: public, not archived; approximately 3.6k GitHub stars and 1k forks at review time.
+- License: the upstream `LICENSE.txt` contains multiple component notices, including BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, GPL-3 with the Bison exception, and additional preprocessor notices. Check the exact package/SDK notices used on your system.
+- The compiler version is supplied by the system package or SDK and is not pinned by this project.
