@@ -1852,6 +1852,8 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
             return false;
         }
 
+        allocatedMemoryTypeIndex = memoryTypeIndex;
+
         VkMemoryAllocateInfo allocationInfo{};
         allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         allocationInfo.allocationSize = requirements.size;
