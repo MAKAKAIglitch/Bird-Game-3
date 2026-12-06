@@ -37,6 +37,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Expose basic airspeed, altitude, angle-of-attack, and stall telemetry in the window title.
 - [x] Add toggleable in-scene Lift, Drag, Thrust, and Weight debug vectors.
 - [x] Add an optional flat ground plane, ground-roll resistance, lift-gated takeoff, and landing contact to the flight sandbox.
+- [x] Add forward/reverse ground throttle, steering, lateral grip, and upright ground posture.
 - [x] Emit takeoff/landing contact events and trigger the matching one-shot animation clips until completion.
 - [x] Extract force-vector geometry into a Vulkan-independent helper and test directions, colors, scaling, and invalid input.
 - [ ] Add a compact in-scene telemetry overlay with numeric force/airspeed readouts.
@@ -61,10 +62,11 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Discover semantic glTF clips by conventional names and cross-fade IDLE, FLAP, GLIDE, and STALL poses; missing clips fall back to bind pose.
 - [x] Add idle, glide, and stall loop clips plus one-shot takeoff and landing clips to the bundled pigeon.
 - [x] Connect takeoff and landing clip selection to physical ground-state events and return to normal flight/idle animations after the one-shot clips finish.
-- [ ] Add ground-movement clips and terrain-aware contact geometry.
+- [x] Add a looped `ground_walk_loop` pose clip for the current prototype rig.
+- [ ] Add leg joints and a real alternating step gait; add terrain-aware contact geometry.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
-- [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and six semantic flight clips.
+- [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and seven semantic flight/ground clips.
 - [ ] Replace the prototype with a detailed pigeon model and refine its feather/wing geometry using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
 - [ ] Add LODs and a performance budget for feathers.
