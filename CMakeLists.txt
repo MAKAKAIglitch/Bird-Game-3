@@ -144,6 +144,7 @@ endif()
 # Portable camera math is independent of the Vulkan renderer.
 add_library(bg3_camera STATIC
     src/renderer/debug_camera.cpp
+    src/renderer/debug_wing.cpp
 )
 target_include_directories(bg3_camera PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -218,6 +219,17 @@ if(BG3_BUILD_TESTS)
         target_compile_options(birdgame_camera_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME birdgame_camera_tests COMMAND birdgame_camera_tests)
+
+    add_executable(birdgame_debug_wing_tests
+        tests/debug_wing_tests.cpp
+    )
+    target_link_libraries(birdgame_debug_wing_tests PRIVATE bg3_camera)
+    if(MSVC)
+        target_compile_options(birdgame_debug_wing_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(birdgame_debug_wing_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME birdgame_debug_wing_tests COMMAND birdgame_debug_wing_tests)
 
     add_executable(birdgame_aerodynamics_tests
         tests/aerodynamics_tests.cpp
