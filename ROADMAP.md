@@ -66,6 +66,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Add a looped `ground_walk_loop` pose clip with alternating left/right leg swings.
 - [x] Extend the pigeon to a seven-joint skin with two leg bones, weighted foot geometry, and bind-pose matrices.
 - [x] Add leg joints and a real alternating step gait.
+- [x] Scale the ground-walk animation clock with taxi speed and cap the playback rate.
 - [ ] Add articulated knee/ankle chains and terrain-aware contact geometry.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
