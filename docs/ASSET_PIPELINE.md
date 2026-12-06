@@ -39,7 +39,7 @@ A synthetic animation fixture exercises LINEAR translation, STEP rotation, and C
 
 ## Bundled prototype asset
 
-`assets/prototype_pigeon.gltf` is an original, self-contained low-poly pigeon prototype under CC0 1.0. It has approximately 2,020 vertices, 3,104 triangles, four materials, five mesh primitives, and seven joints (body, left wing, right wing, tail, head, left leg, and right leg). The model contains seven clips: `flap_cycle`, `idle_loop`, `glide_loop`, `stall_loop`, `takeoff`, `landing`, and `ground_walk_loop`. The flap clip contains one full wingbeat and is synchronized to the flight simulation's 6 Hz phase. Idle/glide/stall loop; takeoff/landing are one-shot. Runtime discovery uses clip names rather than animation-list order. See [PROTOTYPE_PIGEON_LICENSE.md](../assets/PROTOTYPE_PIGEON_LICENSE.md) for provenance and license terms.
+`assets/prototype_pigeon.gltf` is an original, self-contained low-poly pigeon prototype under CC0 1.0. It has approximately 2,020 vertices, 3,104 triangles, four materials, five mesh primitives, and eleven joints (body, left wing, right wing, tail, head, and left/right hip, knee, and ankle joints). The model contains seven clips: `flap_cycle`, `idle_loop`, `glide_loop`, `stall_loop`, `takeoff`, `landing`, and `ground_walk_loop`. The flap clip contains one full wingbeat and is synchronized to the flight simulation's 6 Hz phase. Idle/glide/stall loop; takeoff/landing are one-shot. Runtime discovery uses clip names rather than animation-list order. See [PROTOTYPE_PIGEON_LICENSE.md](../assets/PROTOTYPE_PIGEON_LICENSE.md) for provenance and license terms.
 
 Run it in the game with:
 
