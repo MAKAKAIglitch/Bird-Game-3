@@ -196,9 +196,11 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
 
     GltfAnimationPoseResult target_pose = bind_pose;
     const std::size_t clip_index = clips_.for_role(role);
+    const double clip_duration = clip_index < mesh.animations.size()
+        ? static_cast<double>(mesh.animations[clip_index].duration_seconds)
+        : 0.0;
     const bool has_clip =
-        clip_index < mesh.animations.size() &&
-        mesh.animations[clip_index].duration_seconds > 0.0F;
+        std::isfinite(clip_duration) && clip_duration > 0.0;
 
     if (has_clip)
     {
@@ -216,7 +218,9 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
         }
         else
         {
-            clip_elapsed_s_ += safe_delta;
+            clip_elapsed_s_ = std::fmod(
+                clip_elapsed_s_ + safe_delta,
+                clip_duration);
             clip_time = static_cast<float>(clip_elapsed_s_);
         }
 
