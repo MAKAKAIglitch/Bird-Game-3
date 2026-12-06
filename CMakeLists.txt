@@ -303,6 +303,7 @@ if(BG3_BUILD_TESTS)
         target_compile_features(birdgame_gltf_asset_tests PRIVATE cxx_std_20)
         target_compile_definitions(birdgame_gltf_asset_tests PRIVATE
             BG3_TEST_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/assets"
+            BG3_TEST_PROJECT_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         )
         add_test(NAME birdgame_gltf_asset_tests COMMAND birdgame_gltf_asset_tests)
     endif()
