@@ -56,7 +56,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Add four-influence GPU vertex skinning with per-primitive dynamic storage-buffer palettes and connect sampled joint poses to the Vulkan renderer (platform/GPU runtime validation pending).
 - [x] Phase-lock the first one-cycle wingbeat clip to the fixed-step flight simulation and blend TRS poses back to bind pose with a smoothed visual envelope.
 - [x] Add telemetry-driven IDLE/FLAP/GLIDE/STALL state selection with hysteresis.
-- [ ] Add semantic clip lookup and cross-fading for idle, glide, stall, takeoff, landing, and ground movement.
+- [x] Discover semantic glTF clips by conventional names and cross-fade IDLE, FLAP, GLIDE, and STALL poses; missing clips fall back to bind pose.
+- [ ] Author dedicated idle, glide, stall, takeoff, landing, and ground-movement clips; connect takeoff and landing to ground-state events.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and a wing-flap clip.
@@ -92,4 +93,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then import and rig the first detailed pigeon and add semantic animation clips for gliding, stalling, takeoff, and landing. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
+Run Debug builds with Vulkan validation layers and verify the debug scene plus static glTF/PBR texture rendering on Windows and Linux. Next, validate GPU skinning on Windows and Linux, then import and rig the first detailed pigeon and author semantic clips for idle, gliding, stalling, takeoff, and landing. Do not start large-world streaming until the flight sandbox and a first bird asset can be profiled together.
