@@ -84,7 +84,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL vulkan_debug_callback(
               << (callbackData != nullptr && callbackData->pMessage != nullptr
                       ? callbackData->pMessage
                       : "No message text was provided.")
-              << '\\n';
+              << '\n';
 
     return VK_FALSE;
 }
@@ -348,7 +348,7 @@ bool VulkanRenderer::create_instance()
     const char* const* extensions = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
     if (extensions == nullptr || extensionCount == 0)
     {
-        std::cerr << "SDL_Vulkan_GetInstanceExtensions failed: " << SDL_GetError() << '\\n';
+        std::cerr << "SDL_Vulkan_GetInstanceExtensions failed: " << SDL_GetError() << '\n';
         return false;
     }
 
@@ -371,7 +371,7 @@ bool VulkanRenderer::create_instance()
             << "Vulkan validation was requested for this Debug build, but "
             << "VK_LAYER_KHRONOS_validation or VK_EXT_debug_utils is unavailable. "
             << "Continuing without validation. Install the Vulkan SDK or the "
-            << "validation-layer package supplied by your distribution.\\n";
+            << "validation-layer package supplied by your distribution.\n";
     }
 #endif
 
@@ -403,7 +403,7 @@ bool VulkanRenderer::create_instance()
     const VkResult result = vkCreateInstance(&createInfo, nullptr, &instance_);
     if (result != VK_SUCCESS)
     {
-        std::cerr << "vkCreateInstance failed with VkResult " << result << '\\n';
+        std::cerr << "vkCreateInstance failed with VkResult " << result << '\n';
         return false;
     }
 
@@ -414,7 +414,7 @@ bool VulkanRenderer::create_instance()
                 vkGetInstanceProcAddr(instance_, "vkCreateDebugUtilsMessengerEXT"));
         if (createMessenger == nullptr)
         {
-            std::cerr << "vkCreateDebugUtilsMessengerEXT is unavailable.\\n";
+            std::cerr << "vkCreateDebugUtilsMessengerEXT is unavailable.\n";
             vkDestroyInstance(instance_, nullptr);
             instance_ = VK_NULL_HANDLE;
             validationEnabled_ = false;
@@ -426,14 +426,14 @@ bool VulkanRenderer::create_instance()
         if (messengerResult != VK_SUCCESS)
         {
             std::cerr << "Creating the Vulkan validation messenger failed with VkResult "
-                      << messengerResult << '\\n';
+                      << messengerResult << '\n';
             vkDestroyInstance(instance_, nullptr);
             instance_ = VK_NULL_HANDLE;
             validationEnabled_ = false;
             return false;
         }
 
-        std::cout << "Vulkan validation layer enabled.\\n";
+        std::cout << "Vulkan validation layer enabled.\n";
     }
 
     return true;
