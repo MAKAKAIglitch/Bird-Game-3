@@ -274,6 +274,104 @@ int test_skin_hierarchy_and_vertex_weights()
     return 0;
 }
 
+int test_animation_clip_import_and_sampling()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_ASSET_DIR) / "animated_rig.gltf";
+    const bg3::assets::GltfAssetResult inspected =
+        bg3::assets::inspect_gltf_asset(fixture);
+    if (!inspected.success || inspected.report.animations != 1 ||
+        inspected.report.animation_channels != 3)
+    {
+        std::cerr << "Animation inspection error: " << inspected.error << '\n';
+        return fail("animation clip or channel inventory is incorrect");
+    }
+
+    const bg3::assets::GltfMeshResult imported =
+        bg3::assets::load_gltf_scene_mesh(fixture);
+    if (!imported.success)
+    {
+        std::cerr << "Animation importer error: " << imported.error << '\n';
+        return fail("TRS animation clip could not be imported");
+    }
+    if (imported.mesh.animations.size() != 1 ||
+        imported.mesh.animations[0].name != "test_bird_motion" ||
+        imported.mesh.animations[0].channels.size() != 3 ||
+        std::abs(imported.mesh.animations[0].duration_seconds - 1.0F) > 1.0e-5F)
+    {
+        return fail("animation name, duration, or channel count is incorrect");
+    }
+
+    const auto close = [](float left, float right)
+    {
+        return std::abs(left - right) <= 1.0e-4F;
+    };
+
+    const auto middle = bg3::assets::sample_gltf_animation(
+        imported.mesh, 0, 0.5F);
+    if (!middle.success || middle.local_matrices.size() != 3 ||
+        middle.world_matrices.size() != 3)
+    {
+        std::cerr << "Middle pose error: " << middle.error << '\n';
+        return fail("animation midpoint could not be evaluated");
+    }
+
+    const auto& middle_local = middle.local_matrices[1];
+    const auto& middle_world = middle.world_matrices[1];
+    if (!close(middle_local[12], 0.0F) ||
+        !close(middle_local[13], 0.0F) ||
+        !close(middle_local[14], 1.0F) ||
+        !close(middle_local[0], 2.5F) ||
+        !close(middle_local[5], 1.5F) ||
+        !close(middle_local[10], 1.5F) ||
+        !close(middle_world[14], 1.0F))
+    {
+        return fail("LINEAR translation or CUBICSPLINE scale sampling is incorrect");
+    }
+
+    const auto endpoint = bg3::assets::sample_gltf_animation(
+        imported.mesh, 0, 1.0F);
+    if (!endpoint.success)
+    {
+        std::cerr << "Endpoint pose error: " << endpoint.error << '\n';
+        return fail("animation endpoint could not be evaluated");
+    }
+    const auto& endpoint_local = endpoint.local_matrices[1];
+    if (!close(endpoint_local[12], 0.0F) ||
+        !close(endpoint_local[13], 0.0F) ||
+        !close(endpoint_local[14], 2.0F) ||
+        !close(endpoint_local[1], 3.0F) ||
+        !close(endpoint_local[4], -2.0F))
+    {
+        return fail("STEP quaternion rotation or endpoint TRS conversion is incorrect");
+    }
+
+    const auto wrapped = bg3::assets::sample_gltf_animation(
+        imported.mesh, 0, 1.5F, true);
+    if (!wrapped.success ||
+        !close(wrapped.local_matrices[1][14], middle_local[14]))
+    {
+        return fail("looping animation time did not wrap to the expected pose");
+    }
+
+    const auto clamped = bg3::assets::sample_gltf_animation(
+        imported.mesh, 0, 5.0F);
+    if (!clamped.success ||
+        !close(clamped.local_matrices[1][14], endpoint_local[14]))
+    {
+        return fail("non-looping animation time did not clamp to its last key");
+    }
+
+    const auto invalid_time = bg3::assets::sample_gltf_animation(
+        imported.mesh, 0, std::numeric_limits<float>::quiet_NaN());
+    if (invalid_time.success || invalid_time.error.empty())
+    {
+        return fail("non-finite animation sample time was not rejected");
+    }
+
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -315,6 +413,7 @@ int main()
         test_parent_node_transforms_are_baked() != 0 ||
         test_material_factors_and_embedded_texture() != 0 ||
         test_skin_hierarchy_and_vertex_weights() != 0 ||
+        test_animation_clip_import_and_sampling() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
