@@ -57,6 +57,10 @@ GltfAssetResult inspect_gltf_asset(const std::filesystem::path& path);
 
 inline constexpr std::uint32_t kNoGltfTexture =
     std::numeric_limits<std::uint32_t>::max();
+inline constexpr std::uint32_t kNoGltfNode =
+    std::numeric_limits<std::uint32_t>::max();
+inline constexpr std::uint32_t kNoGltfSkin =
+    std::numeric_limits<std::uint32_t>::max();
 
 struct GltfMeshVertex
 {
@@ -68,6 +72,37 @@ struct GltfMeshVertex
     std::array<float, 2> metallic_roughness{1.0F, 1.0F};
     // X = alpha-mask enabled, Y = alpha cutoff.
     std::array<float, 2> material_options{0.0F, 0.5F};
+    // Four glTF JOINTS_0 indices address the primitive's GltfMeshSkin.
+    std::array<std::uint16_t, 4> joints{};
+    // Four normalized JOINTS_0 weights. Static vertices use weight 1 on slot 0.
+    std::array<float, 4> weights{1.0F, 0.0F, 0.0F, 0.0F};
+};
+
+struct GltfRigNode
+{
+    std::string name;
+    std::uint32_t parent_index = kNoGltfNode;
+    std::array<float, 3> translation{};
+    // glTF XYZW quaternion converted into the game's +Z-up basis.
+    std::array<float, 4> rotation{0.0F, 0.0F, 0.0F, 1.0F};
+    std::array<float, 3> scale{1.0F, 1.0F, 1.0F};
+    // Column-major local matrix, converted into the game's +Z-up basis.
+    std::array<float, 16> local_matrix{
+        1.0F, 0.0F, 0.0F, 0.0F,
+        0.0F, 1.0F, 0.0F, 0.0F,
+        0.0F, 0.0F, 1.0F, 0.0F,
+        0.0F, 0.0F, 0.0F, 1.0F
+    };
+    bool uses_matrix = false;
+};
+
+struct GltfMeshSkin
+{
+    std::string name;
+    std::uint32_t skeleton_root_node_index = kNoGltfNode;
+    // JOINTS_0 values index this array, not the document-wide node array.
+    std::vector<std::uint32_t> joint_node_indices;
+    std::vector<std::array<float, 16>> inverse_bind_matrices;
 };
 
 struct GltfMeshTexture
@@ -99,6 +134,8 @@ struct GltfMeshPrimitive
     std::uint32_t first_index = 0;
     std::uint32_t index_count = 0;
     std::uint32_t material_index = 0;
+    std::uint32_t skin_index = kNoGltfSkin;
+    std::uint32_t mesh_node_index = kNoGltfNode;
 };
 
 struct GltfMeshData
@@ -109,6 +146,8 @@ struct GltfMeshData
     // Primitive ranges stay separate so the renderer can bind their materials.
     std::vector<GltfMeshPrimitive> primitives;
     std::vector<GltfMeshMaterial> materials;
+    std::vector<GltfRigNode> rig_nodes;
+    std::vector<GltfMeshSkin> skins;
     // The texture vector uses glTF texture indices; unreferenced entries are empty.
     std::vector<GltfMeshTexture> textures;
 };
@@ -122,8 +161,10 @@ struct GltfMeshResult
 
 // Loads triangle geometry from the active glTF scene. Node transforms are
 // baked into vertices and positions/normals are converted from glTF Y-up to
-// the game's +Z-up coordinate system. Metallic-roughness material factors and
-// base-color PNG/JPEG textures are decoded for the static renderer. Skinning,
-// morph targets, additional texture slots, and animation remain unsupported.
+// the game's +Z-up coordinate system. Metallic-roughness materials and
+// PNG/JPEG textures are decoded. Skin hierarchy, inverse bind matrices, and
+// four JOINTS_0/WEIGHTS_0 influences are imported on the CPU; GPU deformation
+// and animation playback are not yet implemented. Morph targets and secondary
+// joint/weight sets remain unsupported.
 GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& path);
 } // namespace bg3::assets
