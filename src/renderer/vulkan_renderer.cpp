@@ -2009,6 +2009,37 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
     vkCmdCopyBuffer(
         uploadCommandBuffer, stagingBuffer, nextIndexBuffer, 1, &indexCopy);
 
+    std::array<VkBufferMemoryBarrier, 2> bufferBarriers{};
+    bufferBarriers[0].sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    bufferBarriers[0].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    bufferBarriers[0].dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
+    bufferBarriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    bufferBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    bufferBarriers[0].buffer = nextVertexBuffer;
+    bufferBarriers[0].offset = 0;
+    bufferBarriers[0].size = vertexBytes;
+
+    bufferBarriers[1].sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    bufferBarriers[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    bufferBarriers[1].dstAccessMask = VK_ACCESS_INDEX_READ_BIT;
+    bufferBarriers[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    bufferBarriers[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    bufferBarriers[1].buffer = nextIndexBuffer;
+    bufferBarriers[1].offset = 0;
+    bufferBarriers[1].size = indexBytes;
+
+    vkCmdPipelineBarrier(
+        uploadCommandBuffer,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_PIPELINE_STAGE_VERTEX_INPUT_BIT,
+        0,
+        0,
+        nullptr,
+        static_cast<std::uint32_t>(bufferBarriers.size()),
+        bufferBarriers.data(),
+        0,
+        nullptr);
+
     result = vkEndCommandBuffer(uploadCommandBuffer);
     if (result != VK_SUCCESS)
     {
