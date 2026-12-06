@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <cmath>
+#include <array>
 #include <cstdint>
 #include <vector>
 #include <iostream>
@@ -594,8 +595,8 @@ int test_prototype_pigeon_asset()
     if (!inspected.success ||
         inspected.report.meshes != 1 ||
         inspected.report.skins != 1 ||
-        inspected.report.animations != 1 ||
-        inspected.report.animation_channels != 2)
+        inspected.report.animations != 6 ||
+        inspected.report.animation_channels != 25)
     {
         std::cerr << "Pigeon inspection error: " << inspected.error << '\n';
         return fail("prototype pigeon inventory is incorrect");
@@ -618,9 +619,14 @@ int test_prototype_pigeon_asset()
         mesh.skins.size() != 1U ||
         mesh.skins[0].joint_node_indices !=
             std::vector<std::uint32_t>{1U, 2U, 3U, 4U, 5U} ||
-        mesh.animations.size() != 1U ||
+        mesh.animations.size() != 6U ||
         mesh.animations[0].name != "flap_cycle" ||
-        mesh.animations[0].channels.size() != 2U)
+        mesh.animations[0].channels.size() != 2U ||
+        mesh.animations[1].name != "idle_loop" ||
+        mesh.animations[2].name != "glide_loop" ||
+        mesh.animations[3].name != "stall_loop" ||
+        mesh.animations[4].name != "takeoff" ||
+        mesh.animations[5].name != "landing")
     {
         return fail("prototype pigeon geometry, materials, rig, or flap clip is incomplete");
     }
@@ -692,6 +698,39 @@ int test_prototype_pigeon_asset()
                 }
             }
         }
+    }
+
+    const std::array<std::string_view, 6> expected_clip_names{
+        "flap_cycle", "idle_loop", "glide_loop",
+        "stall_loop", "takeoff", "landing"
+    };
+    for (std::size_t clip_index = 0; clip_index < expected_clip_names.size(); ++clip_index)
+    {
+        if (mesh.animations[clip_index].name != expected_clip_names[clip_index])
+        {
+            return fail("prototype pigeon semantic animation names are incorrect");
+        }
+        const auto sampled = bg3::assets::sample_gltf_animation(
+            mesh, clip_index, 0.5F, false);
+        if (!sampled.success ||
+            sampled.local_matrices.size() != mesh.rig_nodes.size() ||
+            sampled.world_matrices.size() != mesh.rig_nodes.size())
+        {
+            std::cerr << "Pigeon semantic clip error: " << sampled.error << '\n';
+            return fail("a bundled semantic animation clip could not be sampled");
+        }
+    }
+
+    const bg3::assets::GltfFlightAnimationClips discovered_clips =
+        bg3::assets::discover_gltf_flight_animation_clips(mesh);
+    if (discovered_clips.idle != 1U ||
+        discovered_clips.flap != 0U ||
+        discovered_clips.glide != 2U ||
+        discovered_clips.stall != 3U ||
+        discovered_clips.takeoff != 4U ||
+        discovered_clips.landing != 5U)
+    {
+        return fail("runtime clip discovery did not find every bundled pigeon animation");
     }
 
     const auto flap_pose =
