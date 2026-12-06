@@ -26,7 +26,10 @@ The repository currently contains:
 - SDL3 window creation and Vulkan instance/surface initialization.
 - GPU selection and a Vulkan logical device.
 - Swapchain, image views, render pass, framebuffers, command buffers, and frame synchronization.
-- A first Vulkan clear-color frame with swapchain recreation on resize.
+- A Vulkan debug-line graphics pipeline with a ground grid, world axes, and a wireframe bird placeholder.
+- A free-fly debug camera with WASD, vertical movement, boost, and right-mouse look controls.
+- GLSL-to-SPIR-V shader compilation through glslc or glslangValidator.
+- Swapchain recreation that rebuilds format-dependent graphics pipeline resources.
 - A pinned Jolt Physics dependency for future rigid-body and collision integration.
 - Runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
 - A dependency-free aerodynamic simulation module with lift, drag, gravity, average wingbeat thrust, a simple stall model, and pitch/roll/yaw control torques.
@@ -35,7 +38,7 @@ The repository currently contains:
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate aerodynamic, fixed-step clock, and glTF asset test executables.
 
-There is **not yet a 3D model, playable bird, or complete game build**. The aerodynamic module and asset inspector are not yet connected to a rendered character. The next renderer milestone is debug geometry and a controllable camera; the first detailed bird model remains a community asset task.
+There is **not yet an imported 3D bird model, playable bird, or complete game build**. The visible bird is only a wireframe debug placeholder; the aerodynamic module and asset inspector are not yet connected to a rendered character. The next renderer milestone is depth-tested 3D geometry, validation layers, and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
@@ -67,7 +70,7 @@ Dependencies are fetched at configure time from their official upstream reposito
 
 - CMake 3.24 or newer.
 - C++20 compiler: MSVC 2022+, GCC 12+, or Clang 16+.
-- Vulkan SDK or development packages, including headers and loader, for the game executable.
+- Vulkan SDK or development packages, including headers, loader, and either glslc or glslangValidator, for the game executable.
 - Git (CMake FetchContent downloads SDL3 and Jolt for the game target, and cgltf for the asset tools).
 
 Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Model contribution requirements: [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md).
