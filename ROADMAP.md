@@ -69,7 +69,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Scale the ground-walk animation clock with taxi speed and cap the playback rate.
 - [x] Add separate WALK enter/exit speed thresholds and reverse the gait clock for reverse taxi.
 - [x] Add and test a portable two-bone leg IK solver with mirrored knee bend, foot-ground pitch alignment, and safe reach limits.
-- [ ] Add articulated knee/ankle chains and terrain-aware contact geometry.
+- [x] Add articulated knee/ankle chains, ankle-weighted foot geometry, and procedural two-bone IK during ground walking.
+- [ ] Replace the flat-plane gait target with terrain-sampled foot contact and stance locking.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [x] Add an original CC0 low-poly pigeon prototype with four material groups, a seven-joint rig with skinned feet, and seven semantic flight/ground clips.
