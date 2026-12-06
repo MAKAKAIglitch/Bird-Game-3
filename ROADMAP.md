@@ -14,12 +14,13 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Create an SDL3 Vulkan window.
 - [x] Create a Vulkan instance and presentation surface.
 - [x] Enumerate GPUs and select a graphics/presentation queue.
-- [ ] Create a logical Vulkan device and swapchain.
-- [ ] Render the first clear-color frame.
+- [x] Create a logical Vulkan device and swapchain.
+- [x] Render the first clear-color frame.
+- [x] Add swapchain recreation on window resize.
 - [ ] Add Vulkan validation-layer support for Debug builds.
 - [ ] Add a basic camera and debug geometry.
 
-**Acceptance:** the game opens a window, selects a suitable GPU, and renders a stable frame on Windows and Linux.
+**Acceptance:** the game opens a window, selects a suitable GPU, and renders a stable frame on Windows and Linux. Platform testing is still required.
 
 ## M2 — Flight sandbox
 - [ ] Add a fixed-step simulation clock.
@@ -66,4 +67,4 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 
 ## Current priority
 
-**Finish M1 before expanding the world.** A stable Vulkan frame and debug scene are the foundation for profiling the flight model and testing detailed bird assets.
+**Finish M1 before expanding the world.** The first clear-color frame is in place. Next: validation layers, debug geometry, camera controls, and an outdoor test scene. The code has not yet been compiled and tested on Windows/Linux in this development session.
