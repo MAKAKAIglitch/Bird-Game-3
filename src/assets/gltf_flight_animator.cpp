@@ -171,15 +171,14 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
     double delta_time_s,
     double wingbeat_phase_rad,
     double wingbeat_amount,
-    double ground_speed_mps)
+    double ground_forward_speed_mps)
 {
     if (!bind_pose.success ||
         !std::isfinite(delta_time_s) ||
         delta_time_s < 0.0 ||
         !std::isfinite(wingbeat_phase_rad) ||
         !std::isfinite(wingbeat_amount) ||
-        !std::isfinite(ground_speed_mps) ||
-        ground_speed_mps < 0.0)
+        !std::isfinite(ground_forward_speed_mps))
     {
         return make_error("Flight animation received an invalid pose, time, or ground speed value.");
     }
@@ -193,8 +192,8 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
     const double safe_wingbeat = std::clamp(wingbeat_amount, 0.0, 1.0);
     const double ground_walk_rate = role == GltfFlightAnimationRole::ground_walk
         ? std::clamp(
-              ground_speed_mps / kGroundWalkReferenceSpeedMps,
-              0.0,
+              ground_forward_speed_mps / kGroundWalkReferenceSpeedMps,
+              -kMaximumGroundWalkPlaybackRate,
               kMaximumGroundWalkPlaybackRate)
         : 1.0;
 
@@ -264,6 +263,10 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
                 clip_elapsed_s_ = std::fmod(
                     clip_elapsed_s_ + safe_delta * ground_walk_rate,
                     clip_duration);
+                if (clip_elapsed_s_ < 0.0)
+                {
+                    clip_elapsed_s_ += clip_duration;
+                }
             }
             clip_time = static_cast<float>(clip_elapsed_s_);
         }
