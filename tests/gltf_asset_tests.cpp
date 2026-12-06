@@ -610,8 +610,8 @@ int test_prototype_pigeon_asset()
     }
 
     const bg3::assets::GltfMeshData& mesh = imported.mesh;
-    if (mesh.vertices.size() < 1500U ||
-        mesh.indices.size() < 2500U ||
+    if (mesh.vertices.size() != 2020U ||
+        mesh.indices.size() != 9312U ||
         mesh.primitives.size() != 5U ||
         mesh.materials.size() != 4U ||
         mesh.rig_nodes.size() != 9U ||
@@ -630,6 +630,11 @@ int test_prototype_pigeon_asset()
         mesh.animations[6].channels.size() != 7U)
     {
         return fail("prototype pigeon geometry, materials, rig, or flap clip is incomplete");
+    }
+
+    if (mesh.primitives[4].index_count != 432U)
+    {
+        return fail("the two skinned legs must contribute the expected low-poly geometry");
     }
 
     for (const bg3::assets::GltfMeshPrimitive& primitive : mesh.primitives)
@@ -755,7 +760,7 @@ int test_prototype_pigeon_asset()
         walk_palette.matrices.size() != 7U ||
         !(std::abs(walk_palette.matrices[5][2]) > 0.2F) ||
         !(std::abs(walk_palette.matrices[6][2]) > 0.2F) ||
-        !(walk_palette.matrices[5][1] * walk_palette.matrices[6][1] < 0.0F))
+        !(walk_palette.matrices[5][2] * walk_palette.matrices[6][2] < 0.0F))
     {
         return fail("ground-walk animation must swing the two leg joints in opposite phases");
     }
