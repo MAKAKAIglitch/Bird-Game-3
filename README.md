@@ -2,7 +2,7 @@
 
 **A free, open-source open-world bird flight and combat game.**
 
-Bird Game 3 is a community-driven game project focused on detailed birds, physically grounded flight, aerial combat, and a large seamless world. The project is at the very beginning of development: plans and architecture are being established before engine-specific implementation.
+Bird Game 3 is a community-driven game project focused on detailed birds, physically grounded flight, aerial combat, and a large streamed world.
 
 > This is an independent fan-made project inspired by the Bird Game 3 internet meme. It is not affiliated with any original creator or rights holder.
 
@@ -13,36 +13,66 @@ Bird Game 3 is a community-driven game project focused on detailed birds, physic
 - Physical interactions, aerial combat, damage, and recovery.
 - A large streamed open world with varied biomes and dynamic weather.
 - Bird AI, flock behavior, and an evolving ecosystem.
-- Performance-conscious C++ systems, with SIMD paths selected at runtime.
-- Vulkan-based rendering, subject to the engine decision documented in [the architecture notes](docs/ARCHITECTURE.md).
+- Performance-conscious C++ systems with portable CPU support and optional SIMD paths.
+- A Vulkan renderer and a modular C++ runtime.
 - A contributor-friendly workflow for programmers, artists, animators, sound designers, and testers.
 
-## Status
+## Current status
 
-**Pre-production / repository bootstrap.** There is no playable build yet. The first milestone is a small, measurable flight prototype—not the full open world.
+<badge>Early prototype</badge>
 
-See [ROADMAP.md](ROADMAP.md) for milestones and [CONTRIBUTING.md](CONTRIBUTING.md) to participate.
+The repository currently contains:
+- A C++20 CMake project.
+- SDL3 window creation and Vulkan instance/surface initialization.
+- Physical GPU enumeration and graphics/presentation queue selection.
+- A pinned Jolt Physics dependency.
+- A small dependency-free self-test.
 
-## Technology direction
+There is **not yet a rendered 3D scene, playable bird, or game build**. The next renderer milestone is a Vulkan swapchain and a first clear-color frame.
 
-- C++20 or newer.
-- Vulkan rendering path.
-- CMake build system.
-- SIMD: portable baseline plus runtime-dispatched optimized paths (AVX2/FMA3 on supported CPUs).
-- Physics and engine components will be selected after a small integration and performance evaluation. We prefer proven, maintained libraries over rewriting mature systems.
+See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
-AVX-512 is optional, never a baseline requirement. The game must remain usable on CPUs without AVX-512.
+## Technology
+
+| Area | Choice |
+|---|---|
+| Language | C++20 |
+| Build | CMake 3.24+ |
+| Window/input | SDL3 3.4.22 |
+| Rendering API | Vulkan SDK / system Vulkan loader |
+| Rigid-body physics | Jolt Physics 5.7.0 |
+| CPU baseline | Portable build; Jolt SSE2-compatible configuration |
+| Optional CPU path | Jolt AVX2/FMA build option, disabled by default |
+
+Dependencies are fetched at configure time from their official upstream repositories and pinned to release tags. Their licenses and upstream links are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### CPU optimization policy
+
+- The scalar implementation is the correctness reference for custom SIMD systems.
+- CPU-specific code must be selected only after runtime feature detection.
+- AVX2/FMA3 is optional and cannot become a minimum requirement for the game.
+- AVX-512 is optional and disabled by default.
+- Never compile the whole game for AVX2/AVX-512 if that would prevent it from running on supported baseline CPUs.
+
+## Build requirements
+
+- CMake 3.24 or newer.
+- C++20 compiler: MSVC 2022+, GCC 12+, or Clang 16+.
+- Vulkan SDK or development packages, including headers and loader.
+- Git (CMake FetchContent downloads SDL3 and Jolt from their official repositories).
+
+Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Open-source policy
 
 - The game is free to download, build, modify, and redistribute under the applicable licenses.
 - Anyone may fork the repository and maintain an independent version.
 - Contributions are welcome through issues and pull requests.
-- Code is licensed under the MIT License.
-- Documentation is licensed under CC BY 4.0.
-- Art, models, textures, animations, and audio must have an explicit compatible license recorded alongside the asset. Do not submit assets with unclear redistribution rights.
+- Project source code is licensed under MIT.
+- Project documentation is licensed under CC BY 4.0.
+- Art, models, textures, animations, and audio must have an explicit compatible license recorded alongside each asset.
 
-See [LICENSE](LICENSE), [docs/ASSET_POLICY.md](docs/ASSET_POLICY.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
+See [LICENSE](LICENSE), [docs/LICENSE.md](docs/LICENSE.md), [docs/ASSET_POLICY.md](docs/ASSET_POLICY.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Community
 
