@@ -410,9 +410,9 @@ bool VulkanRenderer::create_instance()
     VkApplicationInfo applicationInfo{};
     applicationInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     applicationInfo.pApplicationName = "Bird Game 3";
-    applicationInfo.applicationVersion = VK_MAKE_VERSION(0, 5, 0);
+    applicationInfo.applicationVersion = VK_MAKE_VERSION(0, 9, 0);
     applicationInfo.pEngineName = "BG3 Runtime";
-    applicationInfo.engineVersion = VK_MAKE_VERSION(0, 5, 0);
+    applicationInfo.engineVersion = VK_MAKE_VERSION(0, 9, 0);
     applicationInfo.apiVersion = VK_API_VERSION_1_0;
 
     VkDebugUtilsMessengerCreateInfoEXT debugInfo{};
@@ -1701,7 +1701,11 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
         return false;
     }
 
+    constexpr std::size_t kMaximumGpuMeshVertices = 4U * 1024U * 1024U;
+    constexpr std::size_t kMaximumGpuMeshIndices = 12U * 1024U * 1024U;
     if (mesh.vertices.empty() || mesh.indices.empty() ||
+        mesh.vertices.size() > kMaximumGpuMeshVertices ||
+        mesh.indices.size() > kMaximumGpuMeshIndices ||
         (mesh.indices.size() % 3U) != 0U ||
         mesh.indices.size() > std::numeric_limits<std::uint32_t>::max())
     {
