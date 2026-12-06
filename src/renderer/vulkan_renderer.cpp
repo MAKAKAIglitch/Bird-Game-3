@@ -821,6 +821,8 @@ bool VulkanRenderer::create_depth_resources()
             return false;
         }
 
+        allocatedMemoryTypeIndex = memoryTypeIndex;
+
         VkMemoryAllocateInfo allocationInfo{};
         allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         allocationInfo.allocationSize = requirements.size;
@@ -1818,7 +1820,8 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
         VkMemoryPropertyFlags required,
         VkMemoryPropertyFlags preferred,
         VkBuffer& buffer,
-        VkDeviceMemory& memory) -> bool
+        VkDeviceMemory& memory,
+        std::uint32_t& allocatedMemoryTypeIndex) -> bool
     {
         VkBufferCreateInfo bufferInfo{};
         bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -1879,28 +1882,16 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
         return true;
     };
 
+    std::uint32_t stagingMemoryType = 0;
     if (!create_buffer(
             stagingBytes,
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
             stagingBuffer,
-            stagingMemory))
-    {
-        destroy_upload_resources();
-        return false;
-    }
-
-    VkMemoryRequirements stagingRequirements{};
-    vkGetBufferMemoryRequirements(device_, stagingBuffer, &stagingRequirements);
-    std::uint32_t stagingMemoryType = 0;
-    if (!find_memory_type(
-            stagingRequirements.memoryTypeBits,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
-            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+            stagingMemory,
             stagingMemoryType))
     {
-        std::cerr << "No host-visible memory for the static mesh staging buffer.\n";
         destroy_upload_resources();
         return false;
     }
@@ -1949,20 +1940,24 @@ bool VulkanRenderer::upload_static_mesh(const assets::GltfMeshData& mesh)
         return false;
     }
 
+    std::uint32_t nextVertexMemoryType = 0;
+    std::uint32_t nextIndexMemoryType = 0;
     if (!create_buffer(
             vertexBytes,
             VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
             VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
             VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
             nextVertexBuffer,
-            nextVertexMemory) ||
+            nextVertexMemory,
+            nextVertexMemoryType) ||
         !create_buffer(
             indexBytes,
             VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
             VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
             VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
             nextIndexBuffer,
-            nextIndexMemory))
+            nextIndexMemory,
+            nextIndexMemoryType))
     {
         destroy_upload_resources();
         return false;
