@@ -1,5 +1,6 @@
 #pragma once
 
+#include "assets/gltf_asset.hpp"
 #include "renderer/debug_camera.hpp"
 #include "renderer/debug_wing.hpp"
 #include "simulation/aerodynamics.hpp"
@@ -23,6 +24,7 @@ public:
     VulkanRenderer& operator=(const VulkanRenderer&) = delete;
 
     bool initialize();
+    bool upload_static_mesh(const assets::GltfMeshData& mesh);
     bool draw_frame();
     void process_event(const SDL_Event& event);
     void update_camera(float delta_time_s);
@@ -46,6 +48,7 @@ private:
     bool create_depth_resources();
     bool create_render_pass();
     bool create_graphics_pipeline();
+    bool create_mesh_pipeline();
     bool create_debug_vertex_buffer();
     bool create_force_vertex_buffers();
     bool update_force_vertex_buffer(std::uint32_t frame_index);
@@ -64,6 +67,7 @@ private:
         std::uint32_t& memory_type_index) const noexcept;
 
     void cleanup_graphics_pipeline() noexcept;
+    void cleanup_static_mesh() noexcept;
     void cleanup_debug_geometry() noexcept;
     void cleanup_force_vertex_buffers() noexcept;
     void cleanup_depth_resources() noexcept;
@@ -94,8 +98,15 @@ private:
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     VkPipelineLayout graphicsPipelineLayout_ = VK_NULL_HANDLE;
     VkPipeline graphicsPipeline_ = VK_NULL_HANDLE;
+    VkPipeline meshPipeline_ = VK_NULL_HANDLE;
     VkBuffer debugVertexBuffer_ = VK_NULL_HANDLE;
     VkDeviceMemory debugVertexMemory_ = VK_NULL_HANDLE;
+    VkBuffer meshVertexBuffer_ = VK_NULL_HANDLE;
+    VkDeviceMemory meshVertexMemory_ = VK_NULL_HANDLE;
+    VkBuffer meshIndexBuffer_ = VK_NULL_HANDLE;
+    VkDeviceMemory meshIndexMemory_ = VK_NULL_HANDLE;
+    std::uint32_t meshIndexCount_ = 0;
+    bool staticMeshLoaded_ = false;
     std::uint32_t debugVertexCount_ = 0;
     std::array<VkBuffer, kFramesInFlight> forceVertexBuffers_{};
     std::array<VkDeviceMemory, kFramesInFlight> forceVertexMemories_{};
@@ -113,6 +124,7 @@ private:
     std::uint32_t rightWingVertexCount_ = 0;
     std::uint32_t birdTailFirstVertex_ = 0;
     std::uint32_t birdTailVertexCount_ = 0;
+    renderer::Matrix4f meshModelMatrix_{};
     renderer::Matrix4f birdModelMatrix_{
         1.0F, 0.0F, 0.0F, 0.0F,
         0.0F, 1.0F, 0.0F, 0.0F,
