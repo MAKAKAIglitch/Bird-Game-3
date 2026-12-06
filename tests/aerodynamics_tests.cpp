@@ -204,25 +204,30 @@ int test_ground_driving_and_steering()
     FlightControl control{};
     control.ground_throttle = 1.0;
     control.ground_steer = 1.0;
+    control.ground_pitch = 1.0;
     if (!step_flight(state, environment, parameters, control, 0.1))
         return fail("ground driving test: forward/steer step failed");
     if (!state.grounded ||
         !(state.velocity_mps.x > 1.0) ||
         !(state.orientation.yaw_rad > 0.0))
         return fail("ground driving test: throttle did not accelerate and steering did not turn");
-    if (!nearly_equal(state.orientation.pitch_rad, 0.0) ||
+    if (!(state.orientation.pitch_rad > 0.0) ||
+        !(state.orientation.pitch_rad <= parameters.maximum_ground_pitch_rad) ||
         !nearly_equal(state.orientation.roll_rad, 0.0))
-        return fail("ground driving test: bird should remain upright while taxiing");
+        return fail("ground driving test: nose pitch should be bounded and roll should stay level");
 
     const double forward_speed = state.velocity_mps.x;
+    const double raised_pitch = state.orientation.pitch_rad;
     const double yaw_after_turn = state.orientation.yaw_rad;
     control.ground_throttle = -1.0;
     control.ground_steer = -1.0;
+    control.ground_pitch = -1.0;
     if (!step_flight(state, environment, parameters, control, 0.1))
         return fail("ground driving test: reverse/steer step failed");
     if (!(state.velocity_mps.x < forward_speed) ||
-        !(state.orientation.yaw_rad < yaw_after_turn))
-        return fail("ground driving test: reverse input or opposite steering had no effect");
+        !(state.orientation.yaw_rad < yaw_after_turn) ||
+        !(state.orientation.pitch_rad < raised_pitch))
+        return fail("ground driving test: reverse input, opposite steering, or nose lowering had no effect");
 
     control.ground_throttle = std::numeric_limits<double>::quiet_NaN();
     const FlightState before = state;
