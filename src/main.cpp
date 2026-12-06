@@ -8,7 +8,9 @@
 #include <SDL3/SDL.h>
 
 #include <chrono>
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <string_view>
 
 namespace
@@ -87,6 +89,7 @@ int run_application()
             bool running = true;
             SDL_Event event{};
             auto previousFrame = std::chrono::steady_clock::now();
+            auto previousTelemetryUpdate = previousFrame;
             while (running)
             {
                 const auto currentFrame = std::chrono::steady_clock::now();
@@ -146,6 +149,28 @@ int run_application()
                         renderer.set_bird_state(flight.interpolated_state());
                         renderer.update_camera(deltaTime);
                     }
+                }
+
+                if (running &&
+                    currentFrame - previousTelemetryUpdate >= std::chrono::milliseconds(250))
+                {
+                    constexpr double kRadiansToDegrees = 57.29577951308232;
+                    const auto& flightState = flight.state();
+                    const auto& telemetry = flight.telemetry();
+
+                    std::ostringstream title;
+                    title << std::fixed << std::setprecision(1)
+                          << "Bird Game 3 | " << telemetry.airspeed_mps << " m/s"
+                          << " | Alt " << flightState.position_m.z << " m"
+                          << " | AoA " << telemetry.angle_of_attack_rad * kRadiansToDegrees
+                          << " deg"
+                          << (telemetry.stalled ? " | STALL" : "");
+
+                    if (!SDL_SetWindowTitle(window, title.str().c_str()))
+                    {
+                        std::cerr << "SDL_SetWindowTitle failed: " << SDL_GetError() << '\n';
+                    }
+                    previousTelemetryUpdate = currentFrame;
                 }
 
                 if (running && !renderer.draw_frame())
