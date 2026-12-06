@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(BirdGame3
-    VERSION 0.8.0
+    VERSION 0.9.0
     DESCRIPTION "Open-source open-world bird flight and combat game"
     LANGUAGES CXX
 )
@@ -15,7 +15,7 @@ option(BG3_BUILD_JOLT "Fetch and link Jolt Physics for the game executable" ON)
 option(BG3_JOLT_AVX2 "Build Jolt specifically for AVX2/FMA-capable CPUs" OFF)
 option(BG3_ENABLE_VULKAN_VALIDATION "Enable Vulkan validation layers in Debug builds when installed" ON)
 
-if(BG3_BUILD_TOOLS)
+if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
     # cgltf is a single-header MIT-licensed glTF 2.0 parser with no dependencies.
     FetchContent_Declare(
         cgltf
@@ -62,6 +62,8 @@ if(BG3_BUILD_GAME)
     set(BG3_SHADER_SOURCES
         shaders/debug_lines.vert
         shaders/debug_lines.frag
+        shaders/bird_mesh.vert
+        shaders/bird_mesh.frag
     )
     set(BG3_SHADER_BINARIES)
     foreach(BG3_SHADER_SOURCE IN LISTS BG3_SHADER_SOURCES)
@@ -116,7 +118,7 @@ if(BG3_BUILD_GAME AND BG3_BUILD_JOLT)
     FetchContent_MakeAvailable(JoltPhysics)
 endif()
 
-if(BG3_BUILD_TOOLS)
+if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
     add_library(bg3_assets STATIC
         src/assets/cgltf_impl.cpp
         src/assets/gltf_asset.cpp
@@ -129,15 +131,21 @@ if(BG3_BUILD_TOOLS)
     )
     target_compile_features(bg3_assets PUBLIC cxx_std_20)
 
-    add_executable(bg3_asset_inspector tools/asset_inspector.cpp)
-    target_link_libraries(bg3_asset_inspector PRIVATE bg3_assets)
-    target_compile_features(bg3_asset_inspector PRIVATE cxx_std_20)
+    if(BG3_BUILD_TOOLS)
+        add_executable(bg3_asset_inspector tools/asset_inspector.cpp)
+        target_link_libraries(bg3_asset_inspector PRIVATE bg3_assets)
+        target_compile_features(bg3_asset_inspector PRIVATE cxx_std_20)
+        if(MSVC)
+            target_compile_options(bg3_asset_inspector PRIVATE /W4 /permissive-)
+        else()
+            target_compile_options(bg3_asset_inspector PRIVATE -Wall -Wextra -Wpedantic)
+        endif()
+    endif()
+
     if(MSVC)
         target_compile_options(bg3_assets PRIVATE /W4 /permissive-)
-        target_compile_options(bg3_asset_inspector PRIVATE /W4 /permissive-)
     else()
         target_compile_options(bg3_assets PRIVATE -Wall -Wextra -Wpedantic)
-        target_compile_options(bg3_asset_inspector PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 endif()
 
@@ -176,7 +184,7 @@ if(BG3_BUILD_GAME)
         $<$<AND:$<CONFIG:Debug>,$<BOOL:${BG3_ENABLE_VULKAN_VALIDATION}>>:BG3_ENABLE_VULKAN_VALIDATION=1>
     )
     target_link_libraries(birdgame PRIVATE
-        bg3_simulation bg3_camera SDL3::SDL3 Vulkan::Vulkan
+        bg3_simulation bg3_camera bg3_assets SDL3::SDL3 Vulkan::Vulkan
     )
 
     if(BG3_BUILD_JOLT)
@@ -276,7 +284,7 @@ if(BG3_BUILD_TESTS)
     endif()
     add_test(NAME birdgame_flight_sandbox_tests COMMAND birdgame_flight_sandbox_tests)
 
-    if(BG3_BUILD_TOOLS)
+    if(BG3_BUILD_GAME OR BG3_BUILD_TOOLS)
         add_executable(birdgame_gltf_asset_tests
             tests/gltf_asset_tests.cpp
         )
