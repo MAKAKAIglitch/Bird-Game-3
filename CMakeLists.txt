@@ -93,6 +93,13 @@ if(BG3_BUILD_TOOLS)
     add_executable(bg3_asset_inspector tools/asset_inspector.cpp)
     target_link_libraries(bg3_asset_inspector PRIVATE bg3_assets)
     target_compile_features(bg3_asset_inspector PRIVATE cxx_std_20)
+    if(MSVC)
+        target_compile_options(bg3_assets PRIVATE /W4 /permissive-)
+        target_compile_options(bg3_asset_inspector PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(bg3_assets PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(bg3_asset_inspector PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 endif()
 
 # The simulation library has no SDL/Vulkan dependency and can be tested alone.
