@@ -44,7 +44,7 @@ The repository currently contains:
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, debug-wing, debug-force, aerodynamic, fixed-step clock, flight-sandbox, and glTF asset test executables.
 
-The current build is still an early prototype, not a complete game. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, articulated wing animation, or complete game character**. Wingbeat input drives the averaged thrust approximation and a procedural wireframe wing animation; it does not yet animate a detailed skeletal bird mesh or individual feathers. The validation-layer integration is implemented for Debug builds; the next renderer milestones are platform verification and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
+The current build is still an early prototype, not a complete game. A wireframe bird placeholder is controllable through the aerodynamic flight sandbox, but there is **not yet an imported detailed 3D bird model, skeletal/feather rig, or complete game character**. Wingbeat input drives the averaged thrust approximation and a procedural wireframe wing animation; it does not yet animate a detailed skeletal bird mesh or individual feathers. The validation-layer integration is implemented for Debug builds; the next renderer milestones are platform verification and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
