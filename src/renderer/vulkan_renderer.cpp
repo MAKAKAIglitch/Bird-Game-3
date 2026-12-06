@@ -940,7 +940,7 @@ bool VulkanRenderer::create_debug_vertex_buffer()
     }
 
     void* mapped = nullptr;
-    result = vkMapMemory(device_, debugVertexMemory_, 0, bufferSize, 0, &mapped);
+    result = vkMapMemory(device_, debugVertexMemory_, 0, VK_WHOLE_SIZE, 0, &mapped);
     if (result != VK_SUCCESS || mapped == nullptr)
     {
         std::cerr << "vkMapMemory for debug geometry failed with VkResult "
@@ -1125,6 +1125,43 @@ bool VulkanRenderer::record_command_buffer(
     renderPassInfo.pClearValues = &clearColor;
 
     vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+
+    vkCmdBindPipeline(
+        commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline_);
+
+    const VkDeviceSize vertexOffset = 0;
+    vkCmdBindVertexBuffers(
+        commandBuffer, 0, 1, &debugVertexBuffer_, &vertexOffset);
+
+    VkViewport viewport{};
+    viewport.x = 0.0F;
+    viewport.y = 0.0F;
+    viewport.width = static_cast<float>(swapchainExtent_.width);
+    viewport.height = static_cast<float>(swapchainExtent_.height);
+    viewport.minDepth = 0.0F;
+    viewport.maxDepth = 1.0F;
+    vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+    VkRect2D scissor{};
+    scissor.offset = {0, 0};
+    scissor.extent = swapchainExtent_;
+    vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+    const float aspectRatio = swapchainExtent_.height > 0
+        ? static_cast<float>(swapchainExtent_.width) /
+          static_cast<float>(swapchainExtent_.height)
+        : 1.0F;
+    const std::array<float, 16> viewProjection =
+        camera_.view_projection(aspectRatio);
+    vkCmdPushConstants(
+        commandBuffer,
+        graphicsPipelineLayout_,
+        VK_SHADER_STAGE_VERTEX_BIT,
+        0,
+        static_cast<std::uint32_t>(viewProjection.size() * sizeof(float)),
+        viewProjection.data());
+
+    vkCmdDraw(commandBuffer, debugVertexCount_, 1, 0, 0);
     vkCmdEndRenderPass(commandBuffer);
 
     result = vkEndCommandBuffer(commandBuffer);
@@ -1308,6 +1345,7 @@ bool VulkanRenderer::recreate_swapchain()
         create_swapchain() &&
         create_image_views() &&
         create_render_pass() &&
+        create_graphics_pipeline() &&
         create_framebuffers() &&
         create_render_finished_semaphores();
 
@@ -1316,6 +1354,45 @@ bool VulkanRenderer::recreate_swapchain()
         framebufferResized_ = false;
     }
     return recreated;
+}
+
+void VulkanRenderer::cleanup_graphics_pipeline() noexcept
+{
+    if (device_ == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    if (graphicsPipeline_ != VK_NULL_HANDLE)
+    {
+        vkDestroyPipeline(device_, graphicsPipeline_, nullptr);
+        graphicsPipeline_ = VK_NULL_HANDLE;
+    }
+    if (graphicsPipelineLayout_ != VK_NULL_HANDLE)
+    {
+        vkDestroyPipelineLayout(device_, graphicsPipelineLayout_, nullptr);
+        graphicsPipelineLayout_ = VK_NULL_HANDLE;
+    }
+}
+
+void VulkanRenderer::cleanup_debug_geometry() noexcept
+{
+    if (device_ == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    if (debugVertexBuffer_ != VK_NULL_HANDLE)
+    {
+        vkDestroyBuffer(device_, debugVertexBuffer_, nullptr);
+        debugVertexBuffer_ = VK_NULL_HANDLE;
+    }
+    if (debugVertexMemory_ != VK_NULL_HANDLE)
+    {
+        vkFreeMemory(device_, debugVertexMemory_, nullptr);
+        debugVertexMemory_ = VK_NULL_HANDLE;
+    }
+    debugVertexCount_ = 0;
 }
 
 void VulkanRenderer::cleanup_swapchain() noexcept
@@ -1333,6 +1410,8 @@ void VulkanRenderer::cleanup_swapchain() noexcept
         }
     }
     framebuffers_.clear();
+
+    cleanup_graphics_pipeline();
 
     if (renderPass_ != VK_NULL_HANDLE)
     {
@@ -1356,6 +1435,78 @@ void VulkanRenderer::cleanup_swapchain() noexcept
         vkDestroySwapchainKHR(device_, swapchain_, nullptr);
         swapchain_ = VK_NULL_HANDLE;
     }
+}
+
+void VulkanRenderer::process_event(const SDL_Event& event)
+{
+    if (window_ == nullptr)
+    {
+        return;
+    }
+
+    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+        event.button.button == SDL_BUTTON_RIGHT)
+    {
+        if (SDL_SetWindowRelativeMouseMode(window_, true))
+        {
+            mouseLookActive_ = true;
+            std::cout << "Camera mouse-look enabled (hold right mouse button).\n";
+        }
+        else
+        {
+            std::cerr << "Could not enable relative mouse mode: "
+                      << SDL_GetError() << '\n';
+        }
+    }
+    else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+             event.button.button == SDL_BUTTON_RIGHT)
+    {
+        SDL_SetWindowRelativeMouseMode(window_, false);
+        mouseLookActive_ = false;
+    }
+    else if (event.type == SDL_EVENT_MOUSE_MOTION && mouseLookActive_)
+    {
+        constexpr float sensitivity = 0.0025F;
+        camera_.rotate(
+            event.motion.xrel * sensitivity,
+            -event.motion.yrel * sensitivity);
+    }
+    else if (event.type == SDL_EVENT_KEY_DOWN &&
+             event.key.scancode == SDL_SCANCODE_ESCAPE &&
+             mouseLookActive_)
+    {
+        SDL_SetWindowRelativeMouseMode(window_, false);
+        mouseLookActive_ = false;
+    }
+    else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && mouseLookActive_)
+    {
+        SDL_SetWindowRelativeMouseMode(window_, false);
+        mouseLookActive_ = false;
+    }
+}
+
+void VulkanRenderer::update_camera(float delta_time_s)
+{
+    const bool* keyboard = SDL_GetKeyboardState(nullptr);
+    if (keyboard == nullptr)
+    {
+        return;
+    }
+
+    bg3::renderer::CameraMovement movement{};
+    movement.forward =
+        static_cast<float>(keyboard[SDL_SCANCODE_W]) -
+        static_cast<float>(keyboard[SDL_SCANCODE_S]);
+    movement.right =
+        static_cast<float>(keyboard[SDL_SCANCODE_D]) -
+        static_cast<float>(keyboard[SDL_SCANCODE_A]);
+    movement.up =
+        static_cast<float>(keyboard[SDL_SCANCODE_SPACE]) -
+        static_cast<float>(keyboard[SDL_SCANCODE_LCTRL]);
+    movement.boost =
+        keyboard[SDL_SCANCODE_LSHIFT] || keyboard[SDL_SCANCODE_RSHIFT];
+
+    camera_.move(movement, delta_time_s);
 }
 
 void VulkanRenderer::notify_window_resized() noexcept
@@ -1404,6 +1555,7 @@ void VulkanRenderer::cleanup() noexcept
             commandPool_ = VK_NULL_HANDLE;
         }
 
+        cleanup_debug_geometry();
         cleanup_swapchain();
         vkDestroyDevice(device_, nullptr);
         device_ = VK_NULL_HANDLE;
