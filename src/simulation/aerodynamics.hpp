@@ -42,6 +42,8 @@ struct FlightControl
     double pitch = 0.0; // [-1, 1]
     double roll = 0.0;  // [-1, 1]
     double yaw = 0.0;   // [-1, 1]
+    double ground_throttle = 0.0; // [-1, 1], forward/reverse ground motion
+    double ground_steer = 0.0;   // [-1, 1], left/right ground steering
 };
 
 struct FlightEnvironment
@@ -77,6 +79,10 @@ struct FlightParameters
     double minimum_takeoff_speed_mps = 10.0;
     double minimum_takeoff_wingbeat = 0.1;
     double ground_roll_resistance_mps2 = 0.35;
+    double ground_acceleration_mps2 = 3.0;
+    double ground_braking_mps2 = 6.0;
+    double ground_turn_rate_rad_s = 1.6;
+    double ground_lateral_friction_per_s = 8.0;
 };
 
 struct AeroTelemetry
