@@ -381,8 +381,16 @@ bool decode_base64_data_uri(
 
     const std::size_t expected_padding = payload.ends_with("==") ? 2U
         : payload.ends_with("=") ? 1U : 0U;
+    const bool valid_final_quantum =
+        (padding_count == 0U && bit_count == 0) ||
+        (padding_count == 1U && bit_count == 2) ||
+        (padding_count == 2U && bit_count == 4);
+    const std::uint32_t unused_bit_mask = bit_count == 0
+        ? 0U
+        : (1U << static_cast<unsigned int>(bit_count)) - 1U;
     if (padding_count != expected_padding ||
-        (padding_count == 1U && (payload.size() % 4U) != 0U) ||
+        !valid_final_quantum ||
+        (accumulator & unused_bit_mask) != 0U ||
         output.empty() || output.size() > kMaximumCompressedTextureBytes)
     {
         output.clear();
