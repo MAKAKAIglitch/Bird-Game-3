@@ -79,17 +79,18 @@ Start with a stable, testable simplified model. Increase fidelity only when meas
 
 ## Current implementation
 
-The current bootstrap:
-1. Initializes SDL3 video.
-2. Creates a Vulkan-capable window.
-3. Retrieves the Vulkan instance extensions required by SDL3.
-4. Creates a Vulkan instance and presentation surface.
-5. Enumerates physical devices.
-6. Selects a device with a graphics queue that supports presentation.
-7. Reports the selected GPU and Vulkan API version.
+The current renderer:
+1. Initializes SDL3 video and creates a Vulkan-capable window.
+2. Retrieves the Vulkan instance extensions required by SDL3.
+3. Creates a Vulkan instance and presentation surface.
+4. Selects a physical GPU with a graphics queue that supports presentation and VK_KHR_swapchain.
+5. Creates a logical device and queue.
+6. Creates a swapchain, image views, render pass, framebuffers, command buffers, semaphores, and fences.
+7. Submits a clear-color render pass and presents it.
+8. Recreates swapchain-dependent resources after the window size changes.
 
-It does not yet create a logical device, swapchain, render pass, or graphics pipeline.
+There is no graphics pipeline, shader, mesh, or camera yet.
 
 ## Next technical milestone
 
-Create the Vulkan logical device and swapchain, then render a first clear-color frame. After that, add debug geometry and a simple outdoor test scene before importing the first bird model.
+Add a minimal graphics pipeline and debug geometry, then a controllable camera and a simple outdoor test scene before importing the first bird model.
