@@ -2,7 +2,7 @@
 
 ## Current state
 
-The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and draws a depth-tested debug scene containing a ground grid, world axes, and a wireframe bird placeholder. A separate indexed triangle pipeline can render static glTF scene meshes loaded with `birdgame --model path/to/bird.glb`. Mesh vertex and index data are staged into device-local Vulkan buffers and synchronized for vertex-input reads. A free-fly camera supports WASD movement, R/F vertical movement, Shift boost, and right-mouse look. The camera follows the bird's translational movement. Shader sources are compiled to SPIR-V during the build, and swapchain recreation rebuilds both graphics pipelines.
+The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and draws a depth-tested debug scene containing a ground grid, world axes, and a wireframe bird placeholder. A separate indexed triangle pipeline can render static or skinned glTF scene meshes loaded with `birdgame --model path/to/bird.glb`; skinned models use four-influence Vulkan vertex skinning. Mesh vertex and index data are staged into device-local Vulkan buffers and synchronized for vertex-input reads. A free-fly camera supports WASD movement, R/F vertical movement, Shift boost, and right-mouse look. The camera follows the bird's translational movement. Shader sources are compiled to SPIR-V during the build, and swapchain recreation rebuilds both graphics pipelines.
 
 The static mesh/PBR image path is implemented but has not yet been verified in a real Vulkan session. The manual GitHub Actions workflow builds and runs CTest, but does not launch a graphical Vulkan window.
 
@@ -102,7 +102,7 @@ Run with another static or skinned glTF/GLB mesh:
 
     ./build/birdgame --model path/to/bird.glb
 
-It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a controllable wireframe bird placeholder. With `--model`, the imported static mesh is drawn in place of the wireframe bird. Flight controls: hold Space for average wingbeat thrust and procedural wing flapping, Up/Down for pitch, Left/Right for roll, and Q/E for yaw. Camera controls: WASD to move, R/F vertically, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Press V to toggle in-scene Lift, Drag, Thrust, and Weight vectors. Resize the window to exercise swapchain recreation; close the window to exit.
+It should open a window, print the selected Vulkan GPU, and render the debug grid, world axes, and a controllable wireframe bird placeholder. With `--model`, the imported mesh is drawn in place of the wireframe bird; skinned models sample the first one-cycle flap clip in sync with the flight simulator. Flight controls: hold Space for average wingbeat thrust and procedural wing flapping, Up/Down for pitch, Left/Right for roll, and Q/E for yaw. Camera controls: WASD to move, R/F vertically, Shift to boost, and hold the right mouse button to look around. Escape releases mouse-look. Press V to toggle in-scene Lift, Drag, Thrust, and Weight vectors. Resize the window to exercise swapchain recreation; close the window to exit.
 
 ## Windows
 
