@@ -632,6 +632,26 @@ int test_prototype_pigeon_asset()
         mesh.animations[6].name != "ground_walk_loop" ||
         mesh.animations[6].channels.size() != 7U)
     {
+        std::cerr << "Pigeon mesh metrics: vertices=" << mesh.vertices.size()
+                  << ", indices=" << mesh.indices.size()
+                  << ", primitives=" << mesh.primitives.size()
+                  << ", materials=" << mesh.materials.size()
+                  << ", rig_nodes=" << mesh.rig_nodes.size()
+                  << ", skins=" << mesh.skins.size()
+                  << ", animations=" << mesh.animations.size() << '\\n';
+        if (!mesh.skins.empty())
+        {
+            std::cerr << "Pigeon joint node indices:";
+            for (const std::uint32_t joint : mesh.skins[0].joint_node_indices)
+                std::cerr << ' ' << joint;
+            std::cerr << '\\n';
+        }
+        for (std::size_t i = 0; i < mesh.animations.size(); ++i)
+        {
+            std::cerr << "Pigeon animation[" << i << "]: "
+                      << mesh.animations[i].name << ", channels="
+                      << mesh.animations[i].channels.size() << '\\n';
+        }
         return fail("prototype pigeon geometry, materials, rig, or flap clip is incomplete");
     }
 
