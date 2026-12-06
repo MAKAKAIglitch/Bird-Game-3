@@ -1,0 +1,177 @@
+#include "simulation/aerodynamics.hpp"
+
+#include <cmath>
+#include <iostream>
+#include <string_view>
+
+namespace
+{
+using namespace bg3::simulation;
+
+bool nearly_equal(double a, double b, double tolerance = 1.0e-6)
+{
+    return std::abs(a - b) <= tolerance;
+}
+
+int fail(std::string_view message)
+{
+    std::cerr << "FAIL: " << message << '\n';
+    return 1;
+}
+
+int test_gravity_at_rest()
+{
+    FlightState state{};
+    FlightEnvironment environment{};
+    FlightParameters parameters{};
+    FlightControl control{};
+    AeroTelemetry telemetry{};
+
+    if (!evaluate_flight_forces(state, environment, parameters, control, telemetry))
+        return fail("gravity test: force evaluation rejected valid input");
+    if (!nearly_equal(telemetry.total_force_n.z, -parameters.mass_kg * 9.80665))
+        return fail("gravity test: weight force is incorrect");
+    if (!nearly_equal(telemetry.airspeed_mps, 0.0))
+        return fail("gravity test: stationary bird has non-zero airspeed");
+    return 0;
+}
+
+int test_lift_and_drag()
+{
+    FlightState state{};
+    state.velocity_mps = {10.0, 0.0, 0.0};
+    state.orientation.pitch_rad = 0.12;
+
+    FlightEnvironment environment{};
+    FlightParameters parameters{};
+    FlightControl control{};
+    AeroTelemetry telemetry{};
+
+    if (!evaluate_flight_forces(state, environment, parameters, control, telemetry))
+        return fail("lift test: force evaluation rejected valid input");
+    if (!(telemetry.lift_force_n.z > 0.0))
+        return fail("lift test: positive angle of attack did not create upward lift");
+    if (!(telemetry.drag_force_n.x < 0.0))
+        return fail("drag test: drag does not oppose forward motion");
+    if (!(telemetry.airspeed_mps > 9.99 && telemetry.airspeed_mps < 10.01))
+        return fail("airspeed test: relative airspeed is incorrect");
+    return 0;
+}
+
+int test_wind_relative_velocity()
+{
+    FlightState state{};
+    state.velocity_mps = {10.0, 0.0, 0.0};
+
+    FlightEnvironment environment{};
+    environment.wind_velocity_mps = {10.0, 0.0, 0.0};
+
+    FlightParameters parameters{};
+    FlightControl control{};
+    AeroTelemetry telemetry{};
+    if (!evaluate_flight_forces(state, environment, parameters, control, telemetry))
+        return fail("wind test: force evaluation rejected valid input");
+    if (!nearly_equal(telemetry.airspeed_mps, 0.0))
+        return fail("wind test: matching wind and ground speed must produce zero airspeed");
+    if (!nearly_equal(telemetry.drag_force_n.x, 0.0))
+        return fail("wind test: zero relative airspeed produced drag");
+    return 0;
+}
+
+int test_wingbeat_thrust()
+{
+    FlightState state{};
+    FlightParameters parameters{};
+    FlightEnvironment environment{};
+    FlightControl control{};
+    control.wingbeat = 1.0;
+
+    AeroTelemetry telemetry{};
+    if (!evaluate_flight_forces(state, environment, parameters, control, telemetry))
+        return fail("thrust test: force evaluation rejected valid input");
+    if (!nearly_equal(telemetry.thrust_force_n.x, parameters.max_wing_thrust_n))
+        return fail("thrust test: full wingbeat did not produce configured thrust");
+    return 0;
+}
+
+int test_fixed_step_integration()
+{
+    FlightState state{};
+    FlightEnvironment environment{};
+    FlightParameters parameters{};
+    FlightControl control{};
+    constexpr double dt = 1.0 / 120.0;
+
+    if (!step_flight(state, environment, parameters, control, dt))
+        return fail("integration test: fixed step failed");
+    if (!(state.velocity_mps.z < 0.0 && state.position_m.z < 0.0))
+        return fail("integration test: gravity did not move the bird downward");
+    if (!nearly_equal(state.velocity_mps.z, -9.80665 * dt, 1.0e-8))
+        return fail("integration test: semi-implicit velocity update is incorrect");
+    return 0;
+}
+
+int test_control_torque_and_invalid_parameters()
+{
+    FlightState state{};
+    FlightEnvironment environment{};
+    FlightParameters parameters{};
+    FlightControl control{};
+    control.pitch = 1.0;
+
+    if (!step_flight(state, environment, parameters, control, 1.0 / 120.0))
+        return fail("control test: valid pitch command failed");
+    if (!(state.orientation.pitch_rad > 0.0 && state.angular_velocity_rad_s.x > 0.0))
+        return fail("control test: pitch command did not rotate the bird upward");
+
+    const FlightState before = state;
+    parameters.mass_kg = 0.0;
+    if (step_flight(state, environment, parameters, control, 1.0 / 120.0))
+        return fail("parameter test: zero mass was accepted");
+    if (!nearly_equal(state.orientation.pitch_rad, before.orientation.pitch_rad) ||
+        !nearly_equal(state.velocity_mps.z, before.velocity_mps.z))
+        return fail("parameter test: rejected step modified the state");
+    return 0;
+}
+
+int test_stall_and_invalid_delta()
+{
+    FlightState state{};
+    state.velocity_mps = {10.0, 0.0, 0.0};
+    state.orientation.pitch_rad = 0.65;
+
+    FlightEnvironment environment{};
+    FlightParameters parameters{};
+    FlightControl control{};
+    AeroTelemetry stalled{};
+    if (!evaluate_flight_forces(state, environment, parameters, control, stalled))
+        return fail("stall test: force evaluation rejected valid input");
+    if (!stalled.stalled)
+        return fail("stall test: high angle of attack was not marked stalled");
+
+    const FlightState before = state;
+    if (step_flight(state, environment, parameters, control, 0.2))
+        return fail("delta-time test: oversized integration step was accepted");
+    if (!nearly_equal(state.position_m.x, before.position_m.x) ||
+        !nearly_equal(state.velocity_mps.x, before.velocity_mps.x))
+        return fail("delta-time test: rejected step modified the state");
+    return 0;
+}
+} // namespace
+
+int main()
+{
+    if (test_gravity_at_rest() != 0 ||
+        test_lift_and_drag() != 0 ||
+        test_wind_relative_velocity() != 0 ||
+        test_wingbeat_thrust() != 0 ||
+        test_fixed_step_integration() != 0 ||
+        test_control_torque_and_invalid_parameters() != 0 ||
+        test_stall_and_invalid_delta() != 0)
+    {
+        return 1;
+    }
+
+    std::cout << "All Bird Game 3 aerodynamics tests passed.\n";
+    return 0;
+}
