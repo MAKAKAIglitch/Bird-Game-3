@@ -238,6 +238,7 @@ bool VulkanRenderer::initialize()
         !create_logical_device() ||
         !create_swapchain() ||
         !create_image_views() ||
+        !create_depth_resources() ||
         !create_render_pass() ||
         !create_graphics_pipeline() ||
         !create_debug_vertex_buffer() ||
@@ -569,6 +570,126 @@ bool VulkanRenderer::create_image_views()
         }
 
         swapchainImageViews_.push_back(imageView);
+    }
+
+    return true;
+}
+
+bool VulkanRenderer::create_depth_resources()
+{
+    constexpr std::array<VkFormat, 3> depthCandidates{
+        VK_FORMAT_D32_SFLOAT,
+        VK_FORMAT_D32_SFLOAT_S8_UINT,
+        VK_FORMAT_D24_UNORM_S8_UINT
+    };
+
+    for (const VkFormat candidate : depthCandidates)
+    {
+        VkFormatProperties properties{};
+        vkGetPhysicalDeviceFormatProperties(physicalDevice_, candidate, &properties);
+        if ((properties.optimalTilingFeatures &
+             VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0)
+        {
+            depthFormat_ = candidate;
+            break;
+        }
+    }
+
+    if (depthFormat_ == VK_FORMAT_UNDEFINED)
+    {
+        std::cerr << "No supported Vulkan depth attachment format was found.\n";
+        return false;
+    }
+
+    depthImages_.resize(swapchainImages_.size(), VK_NULL_HANDLE);
+    depthImageMemories_.resize(swapchainImages_.size(), VK_NULL_HANDLE);
+    depthImageViews_.resize(swapchainImages_.size(), VK_NULL_HANDLE);
+
+    for (std::size_t index = 0; index < swapchainImages_.size(); ++index)
+    {
+        VkImageCreateInfo imageInfo{};
+        imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        imageInfo.imageType = VK_IMAGE_TYPE_2D;
+        imageInfo.format = depthFormat_;
+        imageInfo.extent = {swapchainExtent_.width, swapchainExtent_.height, 1};
+        imageInfo.mipLevels = 1;
+        imageInfo.arrayLayers = 1;
+        imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+        imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+        imageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+        imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+        VkResult result = vkCreateImage(
+            device_, &imageInfo, nullptr, &depthImages_[index]);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "vkCreateImage for depth buffer failed with VkResult "
+                      << result << '\n';
+            cleanup_depth_resources();
+            return false;
+        }
+
+        VkMemoryRequirements requirements{};
+        vkGetImageMemoryRequirements(device_, depthImages_[index], &requirements);
+
+        std::uint32_t memoryTypeIndex = 0;
+        if (!find_memory_type(
+                requirements.memoryTypeBits,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                memoryTypeIndex))
+        {
+            std::cerr << "No device-local Vulkan memory type is available for depth buffers.\n";
+            cleanup_depth_resources();
+            return false;
+        }
+
+        VkMemoryAllocateInfo allocationInfo{};
+        allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocationInfo.allocationSize = requirements.size;
+        allocationInfo.memoryTypeIndex = memoryTypeIndex;
+
+        result = vkAllocateMemory(
+            device_, &allocationInfo, nullptr, &depthImageMemories_[index]);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "vkAllocateMemory for depth buffer failed with VkResult "
+                      << result << '\n';
+            cleanup_depth_resources();
+            return false;
+        }
+
+        result = vkBindImageMemory(
+            device_, depthImages_[index], depthImageMemories_[index], 0);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "vkBindImageMemory for depth buffer failed with VkResult "
+                      << result << '\n';
+            cleanup_depth_resources();
+            return false;
+        }
+
+        VkImageViewCreateInfo viewInfo{};
+        viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        viewInfo.image = depthImages_[index];
+        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        viewInfo.format = depthFormat_;
+        viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+        viewInfo.subresourceRange.baseMipLevel = 0;
+        viewInfo.subresourceRange.levelCount = 1;
+        viewInfo.subresourceRange.baseArrayLayer = 0;
+        viewInfo.subresourceRange.layerCount = 1;
+
+        result = vkCreateImageView(
+            device_, &viewInfo, nullptr, &depthImageViews_[index]);
+        if (result != VK_SUCCESS)
+        {
+            std::cerr << "vkCreateImageView for depth buffer failed with VkResult "
+                      << result << '\n';
+            cleanup_depth_resources();
+            return false;
+        }
     }
 
     return true;
