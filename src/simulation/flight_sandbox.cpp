@@ -11,9 +11,10 @@ namespace
 FlightState make_initial_state() noexcept
 {
     FlightState state{};
-    state.position_m = {0.0, 0.0, 3.0};
-    state.velocity_mps = {12.0, 0.0, 0.0};
+    state.position_m = {0.0, 0.0, 0.0};
+    state.velocity_mps = {};
     state.orientation.pitch_rad = 0.15;
+    state.grounded = true;
     return state;
 }
 
@@ -39,6 +40,7 @@ Vec3 interpolate_vector(const Vec3& from, const Vec3& to, double alpha) noexcept
 
 FlightSandbox::FlightSandbox() noexcept
 {
+    environment_.ground_plane_enabled = true;
     reset();
 }
 
@@ -61,6 +63,7 @@ bool FlightSandbox::set_controls(const FlightControl& controls) noexcept
 
 FixedStepResult FlightSandbox::advance(double frame_delta_s) noexcept
 {
+    contact_event_ = FlightContactEvent::none;
     return clock_.advance(frame_delta_s, &FlightSandbox::step_callback, this);
 }
 
@@ -68,8 +71,11 @@ void FlightSandbox::reset() noexcept
 {
     clock_.reset();
     previous_state_ = make_initial_state();
+    previous_state_.position_m.z =
+        environment_.ground_height_m + parameters_.ground_clearance_m;
     current_state_ = previous_state_;
     controls_ = {};
+    contact_event_ = FlightContactEvent::none;
     telemetry_ = {};
     wingbeat_phase_rad_ = 0.0;
     previous_wingbeat_amount_ = 0.0;
@@ -116,6 +122,11 @@ const FlightControl& FlightSandbox::controls() const noexcept
 const AeroTelemetry& FlightSandbox::telemetry() const noexcept
 {
     return telemetry_;
+}
+
+FlightContactEvent FlightSandbox::contact_event() const noexcept
+{
+    return contact_event_;
 }
 
 double FlightSandbox::wingbeat_phase_rad() const noexcept
@@ -167,6 +178,18 @@ bool FlightSandbox::step(double fixed_delta_time_s) noexcept
             &next_telemetry))
     {
         return false;
+    }
+
+    if (contact_event_ == FlightContactEvent::none)
+    {
+        if (current_state_.grounded && !next_state.grounded)
+        {
+            contact_event_ = FlightContactEvent::takeoff;
+        }
+        else if (!current_state_.grounded && next_state.grounded)
+        {
+            contact_event_ = FlightContactEvent::landing;
+        }
     }
 
     previous_state_ = current_state_;
