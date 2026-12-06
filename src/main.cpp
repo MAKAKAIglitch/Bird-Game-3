@@ -229,7 +229,7 @@ int run_application(const std::filesystem::path* model_path)
             renderer.set_bird_state(
                 flight.interpolated_state(),
                 flight.interpolated_wingbeat_phase_rad(),
-                flight.controls().wingbeat);
+                flight.interpolated_wingbeat_amount());
 
             bool running = true;
             SDL_Event event{};
@@ -294,7 +294,7 @@ int run_application(const std::filesystem::path* model_path)
                         renderer.set_bird_state(
                             flight.interpolated_state(),
                             flight.interpolated_wingbeat_phase_rad(),
-                            flight.controls().wingbeat);
+                            flight.interpolated_wingbeat_amount());
                         renderer.set_flight_telemetry(flight.telemetry());
                         renderer.update_camera(deltaTime);
                     }
@@ -307,7 +307,7 @@ int run_application(const std::filesystem::path* model_path)
                             renderer,
                             loaded_model,
                             flight.interpolated_wingbeat_phase_rad(),
-                            flight.controls().wingbeat))
+                            flight.interpolated_wingbeat_amount()))
                     {
                         exitCode = 1;
                         running = false;
