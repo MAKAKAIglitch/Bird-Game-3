@@ -691,6 +691,16 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
         return result;
     }
 
+    for (cgltf_size index = 0; index < data->buffer_views_count; ++index)
+    {
+        if (data->buffer_views[index].has_meshopt_compression)
+        {
+            result.error =
+                "EXT_meshopt_compression buffer views are not supported by the runtime importer yet.";
+            return result;
+        }
+    }
+
     using Matrix = std::array<float, 16>;
     constexpr Matrix kIdentity{
         1.0F, 0.0F, 0.0F, 0.0F,
@@ -722,7 +732,7 @@ GltfMeshResult load_gltf_scene_mesh(const std::filesystem::path& input_path)
     struct NodeVisit
     {
         const cgltf_node* node = nullptr;
-        Matrix parent_matrix = kIdentity;
+        Matrix parent_matrix{};
     };
 
     std::vector<NodeVisit> pending_nodes;
