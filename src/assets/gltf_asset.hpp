@@ -66,6 +66,8 @@ struct GltfMeshVertex
     std::array<float, 4> base_color{1.0F, 1.0F, 1.0F, 1.0F};
     // X = metallic, Y = roughness.
     std::array<float, 2> metallic_roughness{1.0F, 1.0F};
+    // X = alpha-mask enabled, Y = alpha cutoff.
+    std::array<float, 2> material_options{0.0F, 0.5F};
 };
 
 struct GltfMeshTexture
@@ -87,6 +89,8 @@ struct GltfMeshMaterial
     float roughness_factor = 1.0F;
     std::uint32_t base_color_texture = kNoGltfTexture;
     bool double_sided = false;
+    bool alpha_mask = false;
+    float alpha_cutoff = 0.5F;
 };
 
 struct GltfMeshPrimitive
