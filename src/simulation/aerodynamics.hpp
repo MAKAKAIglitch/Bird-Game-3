@@ -1,0 +1,100 @@
+#pragma once
+
+namespace bg3::simulation
+{
+// All values use SI units: metres, seconds, kilograms, newtons and radians.
+struct Vec3
+{
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+};
+
+struct EulerAngles
+{
+    double pitch_rad = 0.0;
+    double roll_rad = 0.0;
+    double yaw_rad = 0.0;
+};
+
+struct FlightState
+{
+    Vec3 position_m{};
+    Vec3 velocity_mps{};
+    EulerAngles orientation{};
+    // x = pitch rate, y = roll rate, z = yaw rate.
+    Vec3 angular_velocity_rad_s{};
+};
+
+struct FlightControl
+{
+    // Average wingbeat command in [0, 1]. Later, articulated wing motion will
+    // replace this averaged thrust approximation.
+    double wingbeat = 0.0;
+    double pitch = 0.0; // [-1, 1]
+    double roll = 0.0;  // [-1, 1]
+    double yaw = 0.0;   // [-1, 1]
+};
+
+struct FlightEnvironment
+{
+    Vec3 wind_velocity_mps{};
+    Vec3 gravity_mps2{0.0, 0.0, -9.80665};
+    double air_density_kg_m3 = 1.225;
+};
+
+// Starter tuning values for a small bird. They are not claimed species
+// measurements and must be calibrated against references.
+struct FlightParameters
+{
+    double mass_kg = 0.35;
+    double wing_area_m2 = 0.065;
+    double frontal_area_m2 = 0.012;
+    double aspect_ratio = 6.0;
+    double oswald_efficiency = 0.80;
+    double lift_slope_per_rad = 4.5;
+    double max_lift_coefficient = 1.20;
+    double stall_angle_rad = 0.28;
+    double profile_drag_coefficient = 0.035;
+    double parasite_drag_coefficient = 0.90;
+    double max_wing_thrust_n = 2.8;
+
+    Vec3 moment_of_inertia_kg_m2{0.012, 0.018, 0.020};
+    Vec3 control_torque_nm{0.60, 0.90, 0.25};
+    double angular_damping_nm_per_rad_s = 0.035;
+};
+
+struct AeroTelemetry
+{
+    Vec3 total_force_n{};
+    Vec3 lift_force_n{};
+    Vec3 drag_force_n{};
+    Vec3 thrust_force_n{};
+    Vec3 weight_force_n{};
+    double airspeed_mps = 0.0;
+    double dynamic_pressure_pa = 0.0;
+    double angle_of_attack_rad = 0.0;
+    double lift_coefficient = 0.0;
+    double drag_coefficient = 0.0;
+    bool stalled = false;
+};
+
+// Calculates aerodynamic and gravity forces without mutating state.
+// Returns false for invalid parameters or non-finite inputs.
+bool evaluate_flight_forces(
+    const FlightState& state,
+    const FlightEnvironment& environment,
+    const FlightParameters& parameters,
+    const FlightControl& control,
+    AeroTelemetry& telemetry) noexcept;
+
+// Advances state with semi-implicit Euler integration. Use a fixed timestep
+// (initial target: 1/120 s). Steps greater than 0.1 s are rejected.
+bool step_flight(
+    FlightState& state,
+    const FlightEnvironment& environment,
+    const FlightParameters& parameters,
+    const FlightControl& control,
+    double delta_time_s,
+    AeroTelemetry* telemetry = nullptr) noexcept;
+} // namespace bg3::simulation
