@@ -81,7 +81,8 @@ int run_application()
             std::cout << "Rendering the Bird Game 3 flight sandbox.\n"
                          "Flight: Space flap, arrows pitch/bank, Q/E yaw. "
                          "Camera: WASD move, R/F vertical, Shift boost, "
-                         "hold right mouse to look, Escape releases mouse.\n";
+                         "hold right mouse to look, Escape releases mouse. "
+                         "V toggles aerodynamic force vectors.\n";
 
             bg3::simulation::FlightSandbox flight;
             renderer.set_bird_state(
@@ -153,6 +154,7 @@ int run_application()
                             flight.interpolated_state(),
                             flight.interpolated_wingbeat_phase_rad(),
                             flight.controls().wingbeat);
+                        renderer.set_flight_telemetry(flight.telemetry());
                         renderer.update_camera(deltaTime);
                     }
                 }
