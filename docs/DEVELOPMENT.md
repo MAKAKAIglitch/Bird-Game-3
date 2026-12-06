@@ -16,6 +16,20 @@ A dependency-free aerodynamic module and bounded fixed-step clock have separate 
 - Vulkan SDK or system Vulkan development packages, including headers and loader, for the game executable.
 - GLSL shader compiler: glslangValidator. The LunarG Vulkan SDK includes glslangValidator.
 
+## Vulkan validation layers
+
+Debug builds enable the Khronos validation layer automatically when both `VK_LAYER_KHRONOS_validation` and `VK_EXT_debug_utils` are available through the installed Vulkan loader. Warnings and errors are written to the terminal. If the layer or extension is missing, the game prints a warning and continues without validation.
+
+The validation layer is supplied by the Vulkan SDK or a distribution package; it is not downloaded or bundled by this repository. A Debug build can be configured explicitly:
+
+    cmake -S . -B build-debug -G Ninja \\
+      -DCMAKE_BUILD_TYPE=Debug \\
+      -DBG3_ENABLE_VULKAN_VALIDATION=ON
+    cmake --build build-debug --parallel 4
+    ctest --test-dir build-debug --output-on-failure
+
+Set `-DBG3_ENABLE_VULKAN_VALIDATION=OFF` to disable the feature at compile time. Release builds do not enable the validation layer. The manual GitHub Actions workflow compiles and tests both Debug and Release configurations, but it does not launch a graphical Vulkan session.
+
 ## Build and test only the simulation module
 
 This configuration does not fetch SDL3, Jolt, or cgltf and does not require the Vulkan SDK. It is useful for contributors working on simulation math and tests.
