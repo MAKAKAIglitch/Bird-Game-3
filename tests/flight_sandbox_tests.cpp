@@ -179,6 +179,7 @@ bool test_sandbox_starts_grounded_and_emits_takeoff_event()
 
     bg3::simulation::FlightControl controls{};
     controls.wingbeat = 1.0;
+    controls.ground_pitch = 1.0;
     if (!require(sandbox.set_controls(controls), "takeoff controls should be accepted"))
     {
         return false;
