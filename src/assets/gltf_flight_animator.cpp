@@ -13,6 +13,8 @@ namespace
 {
 constexpr double kTransitionDurationSeconds = 0.20;
 constexpr double kMaximumDeltaSeconds = 0.10;
+constexpr double kGroundWalkReferenceSpeedMps = 1.0;
+constexpr double kMaximumGroundWalkPlaybackRate = 3.0;
 constexpr double kTwoPi = 6.28318530717958647692;
 
 std::string normalize_clip_name(const std::string& name)
@@ -168,15 +170,18 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
     GltfFlightAnimationRole role,
     double delta_time_s,
     double wingbeat_phase_rad,
-    double wingbeat_amount)
+    double wingbeat_amount,
+    double ground_speed_mps)
 {
     if (!bind_pose.success ||
         !std::isfinite(delta_time_s) ||
         delta_time_s < 0.0 ||
         !std::isfinite(wingbeat_phase_rad) ||
-        !std::isfinite(wingbeat_amount))
+        !std::isfinite(wingbeat_amount) ||
+        !std::isfinite(ground_speed_mps) ||
+        ground_speed_mps < 0.0)
     {
-        return make_error("Flight animation received an invalid pose or time value.");
+        return make_error("Flight animation received an invalid pose, time, or ground speed value.");
     }
     if (bind_pose.local_matrices.size() != mesh.rig_nodes.size() ||
         bind_pose.world_matrices.size() != mesh.rig_nodes.size())
@@ -186,6 +191,12 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
 
     const double safe_delta = std::min(delta_time_s, kMaximumDeltaSeconds);
     const double safe_wingbeat = std::clamp(wingbeat_amount, 0.0, 1.0);
+    const double ground_walk_rate = role == GltfFlightAnimationRole::ground_walk
+        ? std::clamp(
+              ground_speed_mps / kGroundWalkReferenceSpeedMps,
+              0.0,
+              kMaximumGroundWalkPlaybackRate)
+        : 1.0;
 
     if (!initialized_)
     {
@@ -251,7 +262,7 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
             else
             {
                 clip_elapsed_s_ = std::fmod(
-                    clip_elapsed_s_ + safe_delta,
+                    clip_elapsed_s_ + safe_delta * ground_walk_rate,
                     clip_duration);
             }
             clip_time = static_cast<float>(clip_elapsed_s_);
