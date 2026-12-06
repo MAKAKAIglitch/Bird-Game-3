@@ -105,6 +105,35 @@ int test_load_active_scene_triangle()
     return 0;
 }
 
+
+int test_parent_node_transforms_are_baked()
+{
+    const std::filesystem::path fixture =
+        std::filesystem::path(BG3_TEST_ASSET_DIR) / "transformed_triangle.gltf";
+    const bg3::assets::GltfMeshResult result =
+        bg3::assets::load_gltf_scene_mesh(fixture);
+
+    if (!result.success)
+    {
+        std::cerr << "Transformed importer error: " << result.error << '\n';
+        return fail("nested node transforms could not be loaded");
+    }
+
+    const auto close = [](float left, float right)
+    {
+        return std::abs(left - right) <= 1.0e-5F;
+    };
+    const auto& first = result.mesh.vertices[0].position;
+    const auto& second = result.mesh.vertices[1].position;
+    if (!close(first[0], 2.0F) || !close(first[1], -4.0F) ||
+        !close(first[2], 4.0F) || !close(second[0], 3.0F) ||
+        !close(second[1], -4.0F) || !close(second[2], 4.0F))
+    {
+        return fail("parent and child node translations were not composed correctly");
+    }
+    return 0;
+}
+
 int test_reject_external_path_traversal()
 {
     const std::filesystem::path fixture =
@@ -143,6 +172,7 @@ int main()
 {
     if (test_valid_embedded_triangle() != 0 ||
         test_load_active_scene_triangle() != 0 ||
+        test_parent_node_transforms_are_baked() != 0 ||
         test_reject_external_path_traversal() != 0 ||
         test_missing_file() != 0)
     {
