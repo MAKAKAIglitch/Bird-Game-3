@@ -1892,8 +1892,8 @@ void VulkanRenderer::update_camera(float delta_time_s)
         static_cast<float>(keyboard[SDL_SCANCODE_D]) -
         static_cast<float>(keyboard[SDL_SCANCODE_A]);
     movement.up =
-        static_cast<float>(keyboard[SDL_SCANCODE_SPACE]) -
-        static_cast<float>(keyboard[SDL_SCANCODE_LCTRL]);
+        static_cast<float>(keyboard[SDL_SCANCODE_R]) -
+        static_cast<float>(keyboard[SDL_SCANCODE_F]);
     movement.boost =
         keyboard[SDL_SCANCODE_LSHIFT] || keyboard[SDL_SCANCODE_RSHIFT];
 
@@ -1920,7 +1920,8 @@ void VulkanRenderer::set_bird_state(const simulation::FlightState& state) noexce
     const double cr = std::cos(angles.roll_rad);
     const double sr = std::sin(angles.roll_rad);
 
-    const double forwardX = cp * cy;
+    constexpr double birdScale = 0.14;
+    const double forwardX = cp * cy * birdScale;
     const double forwardY = cp * sy;
     const double forwardZ = sp;
 
@@ -1930,12 +1931,12 @@ void VulkanRenderer::set_bird_state(const simulation::FlightState& state) noexce
     const double unrolledUpY = -sp * sy;
     const double unrolledUpZ = cp;
 
-    const double rightX = cr * unrolledRightX - sr * unrolledUpX;
-    const double rightY = cr * unrolledRightY - sr * unrolledUpY;
-    const double rightZ = -sr * unrolledUpZ;
-    const double upX = cr * unrolledUpX + sr * unrolledRightX;
-    const double upY = cr * unrolledUpY + sr * unrolledRightY;
-    const double upZ = cr * unrolledUpZ;
+    const double rightX = (cr * unrolledRightX - sr * unrolledUpX) * birdScale;
+    const double rightY = (cr * unrolledRightY - sr * unrolledUpY) * birdScale;
+    const double rightZ = -sr * unrolledUpZ * birdScale;
+    const double upX = (cr * unrolledUpX + sr * unrolledRightX) * birdScale;
+    const double upY = (cr * unrolledUpY + sr * unrolledRightY) * birdScale;
+    const double upZ = cr * unrolledUpZ * birdScale;
 
     const std::array<double, 16> model{
         forwardX, forwardY, forwardZ, 0.0,
