@@ -89,6 +89,12 @@ See [LICENSE](LICENSE), [docs/LICENSE.md](docs/LICENSE.md), [docs/ASSET_POLICY.m
 - Design and general discussion: GitHub Discussions (when enabled).
 - Code and asset contributions: Pull Requests.
 
+### Current contribution tasks
+
+- [Add the first detailed, rigged pigeon model](https://github.com/MAKAKAIglitch/Bird-Game-3/issues/1)
+- [Add a Vulkan debug pipeline, camera, and test geometry](https://github.com/MAKAKAIglitch/Bird-Game-3/issues/2)
+- [Connect the fixed-step flight model to interactive controls](https://github.com/MAKAKAIglitch/Bird-Game-3/issues/3)
+
 Please keep discussions constructive and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Disclaimer
