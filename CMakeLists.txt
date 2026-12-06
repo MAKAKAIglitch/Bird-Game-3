@@ -8,6 +8,12 @@ project(BirdGame3
 
 include(FetchContent)
 
+option(BG3_BUILD_GAME "Build the SDL3/Vulkan game executable" ON)
+option(BG3_BUILD_TOOLS "Build command-line asset tools" ON)
+option(BG3_BUILD_TESTS "Build lightweight project self-tests" ON)
+option(BG3_BUILD_JOLT "Fetch and link Jolt Physics for the game executable" ON)
+option(BG3_JOLT_AVX2 "Build Jolt specifically for AVX2/FMA-capable CPUs" OFF)
+
 if(BG3_BUILD_TOOLS)
     # cgltf is a single-header MIT-licensed glTF 2.0 parser with no dependencies.
     FetchContent_Declare(
@@ -19,12 +25,6 @@ if(BG3_BUILD_TOOLS)
     )
     FetchContent_MakeAvailable(cgltf)
 endif()
-
-option(BG3_BUILD_GAME "Build the SDL3/Vulkan game executable" ON)
-option(BG3_BUILD_TOOLS "Build command-line asset tools" ON)
-option(BG3_BUILD_TESTS "Build lightweight project self-tests" ON)
-option(BG3_BUILD_JOLT "Fetch and link Jolt Physics for the game executable" ON)
-option(BG3_JOLT_AVX2 "Build Jolt specifically for AVX2/FMA-capable CPUs" OFF)
 
 if(BG3_BUILD_GAME)
     # SDL3: window creation, input, and Vulkan surface integration.
