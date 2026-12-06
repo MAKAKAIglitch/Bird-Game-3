@@ -58,7 +58,8 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [ ] Add semantic clip selection and blending for idle, glide, stall, takeoff, landing, and ground movement.
 - [ ] Validate skinned rendering with Vulkan validation layers on Windows and Linux GPUs.
 - [x] Define a shared initial bird asset specification and contribution checks.
-- [ ] Import a detailed pigeon model with materials and skeleton using the asset inspector.
+- [x] Add an original CC0 low-poly pigeon prototype with four material groups, a five-joint rig, and a wing-flap clip.
+- [ ] Replace the prototype with a detailed pigeon model and refine its feather/wing geometry using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
 - [ ] Add LODs and a performance budget for feathers.
 - [ ] Document asset provenance and license for every imported file.
