@@ -129,6 +129,8 @@ int test_rotation_clamps_pitch_and_rejects_non_finite_values()
     return 0;
 }
 
+} // namespace
+
 int main()
 {
     if (test_view_projection_centers_forward_point() != 0 ||
