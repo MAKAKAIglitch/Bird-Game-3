@@ -1,0 +1,73 @@
+#pragma once
+
+#include <vulkan/vulkan.h>
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+struct SDL_Window;
+
+namespace bg3
+{
+class VulkanRenderer
+{
+public:
+    explicit VulkanRenderer(SDL_Window* window) noexcept;
+    ~VulkanRenderer();
+
+    VulkanRenderer(const VulkanRenderer&) = delete;
+    VulkanRenderer& operator=(const VulkanRenderer&) = delete;
+
+    bool initialize();
+    bool draw_frame();
+    void wait_idle() noexcept;
+
+private:
+    static constexpr std::uint32_t kFramesInFlight = 2;
+
+    bool create_instance();
+    bool create_surface();
+    bool select_physical_device();
+    bool create_logical_device();
+    bool create_swapchain();
+    bool create_image_views();
+    bool create_render_pass();
+    bool create_framebuffers();
+    bool create_command_pool();
+    bool create_command_buffers();
+    bool create_sync_objects();
+    bool record_command_buffer(VkCommandBuffer commandBuffer, std::uint32_t imageIndex);
+    bool recreate_swapchain();
+
+    void cleanup_swapchain() noexcept;
+    void cleanup() noexcept;
+
+    SDL_Window* window_ = nullptr;
+
+    VkInstance instance_ = VK_NULL_HANDLE;
+    VkSurfaceKHR surface_ = VK_NULL_HANDLE;
+    VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
+    std::uint32_t graphicsQueueFamily_ = 0;
+    VkDevice device_ = VK_NULL_HANDLE;
+    VkQueue graphicsQueue_ = VK_NULL_HANDLE;
+    VkQueue presentQueue_ = VK_NULL_HANDLE;
+
+    VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
+    VkFormat swapchainImageFormat_ = VK_FORMAT_UNDEFINED;
+    VkExtent2D swapchainExtent_{};
+    std::vector<VkImage> swapchainImages_;
+    std::vector<VkImageView> swapchainImageViews_;
+    VkRenderPass renderPass_ = VK_NULL_HANDLE;
+    std::vector<VkFramebuffer> framebuffers_;
+
+    VkCommandPool commandPool_ = VK_NULL_HANDLE;
+    std::array<VkCommandBuffer, kFramesInFlight> commandBuffers_{};
+    std::array<VkSemaphore, kFramesInFlight> imageAvailableSemaphores_{};
+    std::array<VkSemaphore, kFramesInFlight> renderFinishedSemaphores_{};
+    std::array<VkFence, kFramesInFlight> inFlightFences_{};
+    std::vector<VkFence> imagesInFlight_;
+    std::uint32_t currentFrame_ = 0;
+    bool initialized_ = false;
+};
+} // namespace bg3
