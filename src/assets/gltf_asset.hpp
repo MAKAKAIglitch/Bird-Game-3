@@ -180,6 +180,12 @@ struct GltfAnimationPoseResult
     // Column-major local and world transforms in the game's +Z-up basis.
     std::vector<std::array<float, 16>> local_matrices;
     std::vector<std::array<float, 16>> world_matrices;
+    // Retained local TRS values allow cross-fading without linearly mixing
+    // rotation matrices. Matrix-authored static nodes have a zero TRS flag.
+    std::vector<std::array<float, 3>> local_translations;
+    std::vector<std::array<float, 4>> local_rotations;
+    std::vector<std::array<float, 3>> local_scales;
+    std::vector<std::uint8_t> local_trs_enabled;
 };
 
 struct GltfSkinningPaletteResult
@@ -233,6 +239,15 @@ GltfAnimationPoseResult sample_gltf_animation(
 
 // Builds the unanimated hierarchy pose from imported node-local transforms.
 GltfAnimationPoseResult build_gltf_bind_pose(const GltfMeshData& mesh);
+
+// Blends two evaluated poses using linear translation/scale interpolation and
+// shortest-path quaternion slerp. Matrix-authored nodes must be unchanged in
+// both poses; arbitrary matrix interpolation is intentionally not attempted.
+GltfAnimationPoseResult blend_gltf_animation_poses(
+    const GltfMeshData& mesh,
+    const GltfAnimationPoseResult& first,
+    const GltfAnimationPoseResult& second,
+    float alpha);
 
 // Builds a mesh-space skin palette for one primitive. Imported positions have
 // their mesh-node transform baked in, so each joint matrix includes the
