@@ -29,7 +29,7 @@ The repository currently contains:
 - A depth-tested Vulkan debug-line pipeline with a ground grid, world axes, and a wireframe bird placeholder.
 - A separate Vulkan triangle pipeline for indexed static meshes, with device-local vertex/index buffers, per-material descriptor sets, sRGB base-color maps, and linear metallic-roughness maps.
 - A free-fly debug camera with WASD, vertical movement, boost, and right-mouse look controls.
-- A fixed-step flight sandbox connected to live keyboard controls, with a configurable flat ground plane, rolling resistance, lift-gated takeoff, landing contact, and interpolated bird transforms.
+- A fixed-step flight sandbox connected to live keyboard controls, with a flat ground plane, rolling resistance, lift-gated takeoff, landing contact, and interpolated bird transforms.
 - Procedural two-wing flapping on the debug bird, driven by a deterministic 6 Hz wingbeat phase with render-time interpolation and root-pivot transforms.
 - GLSL-to-SPIR-V shader compilation through glslangValidator.
 - Swapchain recreation that rebuilds format-dependent graphics pipeline resources.
