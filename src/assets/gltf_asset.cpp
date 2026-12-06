@@ -3021,6 +3021,353 @@ GltfAnimationPoseResult build_gltf_bind_pose(const GltfMeshData& mesh)
     return result;
 }
 
+GltfAnimationPoseResult blend_gltf_animation_poses(
+    const GltfMeshData& mesh,
+    const GltfAnimationPoseResult& first,
+    const GltfAnimationPoseResult& second,
+    float alpha)
+{
+    GltfAnimationPoseResult result{};
+    const auto fail = [&result](std::string message)
+    {
+        result.local_matrices.clear();
+        result.world_matrices.clear();
+        result.local_translations.clear();
+        result.local_rotations.clear();
+        result.local_scales.clear();
+        result.local_trs_enabled.clear();
+        result.error = std::move(message);
+        return result;
+    };
+
+    const std::size_t node_count = mesh.rig_nodes.size();
+    if (!first.success || !second.success ||
+        first.local_matrices.size() != node_count ||
+        second.local_matrices.size() != node_count ||
+        first.local_trs_enabled.size() != node_count ||
+        second.local_trs_enabled.size() != node_count ||
+        first.local_translations.size() != node_count ||
+        second.local_translations.size() != node_count ||
+        first.local_rotations.size() != node_count ||
+        second.local_rotations.size() != node_count ||
+        first.local_scales.size() != node_count ||
+        second.local_scales.size() != node_count)
+    {
+        return fail("Animation blending requires two complete, compatible poses.");
+    }
+    if (!std::isfinite(alpha))
+    {
+        return fail("Animation blend alpha must be finite.");
+    }
+    alpha = std::clamp(alpha, 0.0F, 1.0F);
+
+    const auto normalize_quaternion = [](
+        std::array<float, 4>& quaternion) noexcept
+    {
+        const float length_squared =
+            quaternion[0] * quaternion[0] +
+            quaternion[1] * quaternion[1] +
+            quaternion[2] * quaternion[2] +
+            quaternion[3] * quaternion[3];
+        if (!std::isfinite(length_squared) || length_squared <= 1.0e-12F)
+        {
+            return false;
+        }
+        const float inverse_length = 1.0F / std::sqrt(length_squared);
+        for (float& component : quaternion)
+        {
+            component *= inverse_length;
+        }
+        return true;
+    };
+
+    const auto slerp = [&](const std::array<float, 4>& from,
+                           const std::array<float, 4>& to,
+                           float weight,
+                           std::array<float, 4>& output)
+    {
+        std::array<float, 4> left = from;
+        std::array<float, 4> right = to;
+        if (!normalize_quaternion(left) || !normalize_quaternion(right))
+        {
+            return false;
+        }
+
+        float cosine =
+            left[0] * right[0] +
+            left[1] * right[1] +
+            left[2] * right[2] +
+            left[3] * right[3];
+        if (cosine < 0.0F)
+        {
+            cosine = -cosine;
+            for (float& component : right)
+            {
+                component = -component;
+            }
+        }
+        cosine = std::clamp(cosine, -1.0F, 1.0F);
+
+        if (cosine > 0.9995F)
+        {
+            for (std::size_t component = 0; component < 4U; ++component)
+            {
+                output[component] =
+                    left[component] +
+                    weight * (right[component] - left[component]);
+            }
+        }
+        else
+        {
+            const float angle = std::acos(cosine);
+            const float sine = std::sin(angle);
+            if (!std::isfinite(sine) || std::abs(sine) <= 1.0e-7F)
+            {
+                return false;
+            }
+            const float left_weight =
+                std::sin((1.0F - weight) * angle) / sine;
+            const float right_weight = std::sin(weight * angle) / sine;
+            for (std::size_t component = 0; component < 4U; ++component)
+            {
+                output[component] =
+                    left_weight * left[component] +
+                    right_weight * right[component];
+            }
+        }
+        return normalize_quaternion(output);
+    };
+
+    const auto compose_trs = [](
+        const std::array<float, 3>& translation,
+        const std::array<float, 4>& rotation,
+        const std::array<float, 3>& scale,
+        std::array<float, 16>& matrix)
+    {
+        std::array<float, 4> quaternion = rotation;
+        const float length_squared =
+            quaternion[0] * quaternion[0] +
+            quaternion[1] * quaternion[1] +
+            quaternion[2] * quaternion[2] +
+            quaternion[3] * quaternion[3];
+        if (!std::isfinite(length_squared) || length_squared <= 1.0e-12F)
+        {
+            return false;
+        }
+        const float inverse_length = 1.0F / std::sqrt(length_squared);
+        for (float& component : quaternion)
+        {
+            component *= inverse_length;
+        }
+
+        const float x = quaternion[0];
+        const float y = quaternion[1];
+        const float z = quaternion[2];
+        const float w = quaternion[3];
+        const float xx = x * x;
+        const float yy = y * y;
+        const float zz = z * z;
+        const float xy = x * y;
+        const float xz = x * z;
+        const float yz = y * z;
+        const float wx = w * x;
+        const float wy = w * y;
+        const float wz = w * z;
+
+        matrix = {
+            (1.0F - 2.0F * (yy + zz)) * scale[0],
+            (2.0F * (xy + wz)) * scale[0],
+            (2.0F * (xz - wy)) * scale[0],
+            0.0F,
+            (2.0F * (xy - wz)) * scale[1],
+            (1.0F - 2.0F * (xx + zz)) * scale[1],
+            (2.0F * (yz + wx)) * scale[1],
+            0.0F,
+            (2.0F * (xz + wy)) * scale[2],
+            (2.0F * (yz - wx)) * scale[2],
+            (1.0F - 2.0F * (xx + yy)) * scale[2],
+            0.0F,
+            translation[0],
+            translation[1],
+            translation[2],
+            1.0F
+        };
+        for (float value : matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    result.local_matrices.resize(node_count);
+    result.local_translations.resize(node_count);
+    result.local_rotations.resize(node_count);
+    result.local_scales.resize(node_count);
+    result.local_trs_enabled.resize(node_count, 0U);
+
+    constexpr float kMatrixBlendTolerance = 1.0e-5F;
+    for (std::size_t index = 0; index < node_count; ++index)
+    {
+        const std::uint8_t first_trs = first.local_trs_enabled[index];
+        const std::uint8_t second_trs = second.local_trs_enabled[index];
+        if (first_trs > 1U || second_trs > 1U || first_trs != second_trs)
+        {
+            return fail("Animation poses disagree about a node's local transform representation.");
+        }
+
+        if (first_trs == 0U)
+        {
+            for (std::size_t component = 0; component < 16U; ++component)
+            {
+                const float left = first.local_matrices[index][component];
+                const float right = second.local_matrices[index][component];
+                if (!std::isfinite(left) || !std::isfinite(right) ||
+                    std::abs(left - right) > kMatrixBlendTolerance)
+                {
+                    return fail("Matrix-authored nodes must be unchanged in both animation poses.");
+                }
+            }
+            result.local_matrices[index] = first.local_matrices[index];
+            continue;
+        }
+
+        result.local_trs_enabled[index] = 1U;
+        for (std::size_t component = 0; component < 3U; ++component)
+        {
+            const float left_translation =
+                first.local_translations[index][component];
+            const float right_translation =
+                second.local_translations[index][component];
+            const float left_scale = first.local_scales[index][component];
+            const float right_scale = second.local_scales[index][component];
+            if (!std::isfinite(left_translation) ||
+                !std::isfinite(right_translation) ||
+                !std::isfinite(left_scale) ||
+                !std::isfinite(right_scale))
+            {
+                return fail("An animation pose contains a non-finite translation or scale.");
+            }
+            result.local_translations[index][component] =
+                left_translation + alpha * (right_translation - left_translation);
+            result.local_scales[index][component] =
+                left_scale + alpha * (right_scale - left_scale);
+        }
+
+        if (!slerp(
+                first.local_rotations[index],
+                second.local_rotations[index],
+                alpha,
+                result.local_rotations[index]))
+        {
+            return fail("Could not blend an invalid node rotation quaternion.");
+        }
+
+        if (!compose_trs(
+                result.local_translations[index],
+                result.local_rotations[index],
+                result.local_scales[index],
+                result.local_matrices[index]))
+        {
+            return fail("Blended node TRS produced an invalid local matrix.");
+        }
+    }
+
+    const auto multiply_matrix = [](
+        const std::array<float, 16>& left,
+        const std::array<float, 16>& right) noexcept
+    {
+        std::array<float, 16> output{};
+        for (std::size_t column = 0; column < 4U; ++column)
+        {
+            for (std::size_t row = 0; row < 4U; ++row)
+            {
+                float value = 0.0F;
+                for (std::size_t inner = 0; inner < 4U; ++inner)
+                {
+                    value += left[inner * 4U + row] *
+                             right[column * 4U + inner];
+                }
+                output[column * 4U + row] = value;
+            }
+        }
+        return output;
+    };
+
+    result.world_matrices.resize(node_count);
+    std::vector<std::vector<std::uint32_t>> children(node_count);
+    std::vector<std::uint32_t> traversal;
+    traversal.reserve(node_count);
+    std::vector<std::uint8_t> visited(node_count, 0U);
+
+    for (std::size_t index = 0; index < node_count; ++index)
+    {
+        const std::uint32_t parent = mesh.rig_nodes[index].parent_index;
+        if (parent == kNoGltfNode)
+        {
+            traversal.push_back(static_cast<std::uint32_t>(index));
+            visited[index] = 1U;
+        }
+        else
+        {
+            if (parent >= node_count || parent == index)
+            {
+                return fail("Rig hierarchy contains an invalid parent-node index.");
+            }
+            children[parent].push_back(static_cast<std::uint32_t>(index));
+        }
+    }
+
+    if (node_count != 0U && traversal.empty())
+    {
+        return fail("Rig hierarchy contains no root node.");
+    }
+
+    for (std::size_t cursor = 0; cursor < traversal.size(); ++cursor)
+    {
+        const std::uint32_t node_index = traversal[cursor];
+        const std::uint32_t parent =
+            mesh.rig_nodes[node_index].parent_index;
+        result.world_matrices[node_index] =
+            parent == kNoGltfNode
+                ? result.local_matrices[node_index]
+                : multiply_matrix(
+                    result.world_matrices[parent],
+                    result.local_matrices[node_index]);
+
+        for (const std::uint32_t child : children[node_index])
+        {
+            if (visited[child] != 0U)
+            {
+                return fail("Rig hierarchy contains a repeated or cyclic node.");
+            }
+            visited[child] = 1U;
+            traversal.push_back(child);
+        }
+    }
+
+    if (traversal.size() != node_count)
+    {
+        return fail("Rig hierarchy contains an unreachable node or a cycle.");
+    }
+
+    for (const auto& matrix : result.world_matrices)
+    {
+        for (float value : matrix)
+        {
+            if (!std::isfinite(value))
+            {
+                return fail("Blended animation produced a non-finite world transform.");
+            }
+        }
+    }
+
+    result.success = true;
+    return result;
+}
+
 GltfSkinningPaletteResult build_gltf_skinning_palette(
     const GltfMeshData& mesh,
     std::size_t primitive_index,
