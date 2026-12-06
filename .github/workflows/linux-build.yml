@@ -12,8 +12,12 @@ concurrency:
 
 jobs:
   build:
-    name: Ubuntu Vulkan build
+    name: Ubuntu Vulkan ${{ matrix.build_type }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
     timeout-minutes: 35
 
     steps:
@@ -33,7 +37,10 @@ jobs:
             libasound2-dev libpulse-dev libudev-dev libdecor-0-dev
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: >-
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DBG3_ENABLE_VULKAN_VALIDATION=ON
 
       - name: Build
         run: cmake --build build --parallel 4
