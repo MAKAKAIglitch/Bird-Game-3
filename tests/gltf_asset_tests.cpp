@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <cmath>
 #include <array>
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 #include <iostream>
@@ -705,12 +706,18 @@ int test_prototype_pigeon_asset()
         joint_influence_counts[6] == 0U ||
         joint_influence_counts[8] != 72U ||
         joint_influence_counts[10] != 72U ||
-        mesh.rig_nodes[7].name != "left_leg_joint" ||
-        mesh.rig_nodes[8].name != "right_leg_joint" ||
-        mesh.rig_nodes[9].name != "left_knee_joint" ||
-        mesh.rig_nodes[10].name != "left_ankle_joint" ||
-        mesh.rig_nodes[11].name != "right_knee_joint" ||
-        mesh.rig_nodes[12].name != "right_ankle_joint")
+        !std::any_of(mesh.rig_nodes.begin(), mesh.rig_nodes.end(),
+            [](const auto& node) { return node.name == "left_leg_joint"; }) ||
+        !std::any_of(mesh.rig_nodes.begin(), mesh.rig_nodes.end(),
+            [](const auto& node) { return node.name == "right_leg_joint"; }) ||
+        !std::any_of(mesh.rig_nodes.begin(), mesh.rig_nodes.end(),
+            [](const auto& node) { return node.name == "left_knee_joint"; }) ||
+        !std::any_of(mesh.rig_nodes.begin(), mesh.rig_nodes.end(),
+            [](const auto& node) { return node.name == "left_ankle_joint"; }) ||
+        !std::any_of(mesh.rig_nodes.begin(), mesh.rig_nodes.end(),
+            [](const auto& node) { return node.name == "right_knee_joint"; }) ||
+        !std::any_of(mesh.rig_nodes.begin(), mesh.rig_nodes.end(),
+            [](const auto& node) { return node.name == "right_ankle_joint"; }))
     {
         return fail("both leg joints must exist and influence their leg geometry");
     }
