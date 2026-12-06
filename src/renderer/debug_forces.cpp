@@ -1,6 +1,7 @@
 #include "renderer/debug_forces.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cmath>
 
 namespace bg3::renderer
