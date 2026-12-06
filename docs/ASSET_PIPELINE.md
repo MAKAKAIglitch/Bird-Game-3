@@ -39,7 +39,7 @@ A synthetic animation fixture exercises LINEAR translation, STEP rotation, and C
 
 ## Bundled prototype asset
 
-`assets/prototype_pigeon.gltf` is an original, self-contained low-poly pigeon prototype under CC0 1.0. It has approximately 1,876 vertices, 2,960 triangles, four material groups, and five joints (body, left wing, right wing, tail, and head). The model contains seven clips: `flap_cycle`, `idle_loop`, `glide_loop`, `stall_loop`, `takeoff`, `landing`, and `ground_walk_loop`. The flap clip contains one full wingbeat and is synchronized to the flight simulation's 6 Hz phase. Idle/glide/stall loop; takeoff/landing are one-shot. Runtime discovery uses clip names rather than animation-list order. See [PROTOTYPE_PIGEON_LICENSE.md](../assets/PROTOTYPE_PIGEON_LICENSE.md) for provenance and license terms.
+`assets/prototype_pigeon.gltf` is an original, self-contained low-poly pigeon prototype under CC0 1.0. It has approximately 2,020 vertices, 3,104 triangles, four materials, five mesh primitives, and seven joints (body, left wing, right wing, tail, head, left leg, and right leg). The model contains seven clips: `flap_cycle`, `idle_loop`, `glide_loop`, `stall_loop`, `takeoff`, `landing`, and `ground_walk_loop`. The flap clip contains one full wingbeat and is synchronized to the flight simulation's 6 Hz phase. Idle/glide/stall loop; takeoff/landing are one-shot. Runtime discovery uses clip names rather than animation-list order. See [PROTOTYPE_PIGEON_LICENSE.md](../assets/PROTOTYPE_PIGEON_LICENSE.md) for provenance and license terms.
 
 Run it in the game with:
 
@@ -58,7 +58,7 @@ For a player bird, aim for:
 - Name the one-cycle wingbeat clip `flap_cycle` (or `flap`); the runtime discovers it by semantic name and synchronizes it to the flight simulator's 6 Hz phase.
 - Name `idle`, `glide`, and `stall` clips as seamless loops; these roles loop on elapsed time.
 - Name `takeoff` and `landing` clips for one-shot playback. They hold their final pose and are triggered by flight-sandbox ground-contact events.
-- Name a ground locomotion loop `ground_walk` or `ground_walk_loop`; the current prototype clip only bobs the five-joint body/head/tail/wing rig and does not animate legs.
+- Name a ground locomotion loop `ground_walk` or `ground_walk_loop`; the bundled clip swings the two skinned leg joints in opposite phases; each leg is a single rigid segment with attached toe geometry, without articulated knee or ankle chains.
 - Separate material groups for body plumage, primary feathers, secondary feathers, beak, eyes, and feet where that improves shading or animation.
 - A sensible origin near the body's centre of mass or another documented rig reference.
 - Real-world scale or a documented scale factor.
