@@ -30,6 +30,7 @@ The repository currently contains:
 - A free-fly debug camera with WASD, vertical movement, boost, and right-mouse look controls.
 - GLSL-to-SPIR-V shader compilation through glslangValidator.
 - Swapchain recreation that rebuilds format-dependent graphics pipeline resources.
+- Optional Vulkan validation in Debug builds when the Khronos validation layer and `VK_EXT_debug_utils` are installed.
 - A pinned Jolt Physics dependency for future rigid-body and collision integration.
 - Runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
 - A dependency-free aerodynamic simulation module with lift, drag, gravity, average wingbeat thrust, a simple stall model, and pitch/roll/yaw control torques.
@@ -38,7 +39,7 @@ The repository currently contains:
 - Model checks for mesh geometry, vertex attributes, materials, textures, skeletons, joints, and animation channels.
 - Separate camera, aerodynamic, fixed-step clock, and glTF asset test executables.
 
-There is **not yet an imported 3D bird model, playable bird, or complete game build**. The visible bird is only a wireframe debug placeholder; the aerodynamic module and asset inspector are not yet connected to a rendered character. The next renderer milestone is Vulkan validation layers and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
+There is **not yet an imported 3D bird model, playable bird, or complete game build**. The visible bird is only a wireframe debug placeholder; the aerodynamic module and asset inspector are not yet connected to a rendered character. The validation-layer integration is implemented for Debug builds; the next renderer milestones are platform verification and GPU mesh/texture upload. The first detailed bird model remains a community asset task.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
