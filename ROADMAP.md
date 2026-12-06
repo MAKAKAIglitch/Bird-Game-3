@@ -50,6 +50,7 @@ The roadmap is a direction, not a promise of release dates. Milestones are compl
 - [x] Add a command-line glTF/GLB inspector for meshes, materials, vertex attributes, skins, joints, and animation channels.
 - [x] Add a CPU runtime importer for active-scene triangle geometry, node transforms, and Y-up to Z-up conversion.
 - [x] Add a Vulkan triangle pipeline and staged device-local vertex/index upload for optional static glTF meshes (GPU runtime verification pending).
+- [x] Import metallic-roughness factors, base-color and metallic-roughness PNG/JPEG maps, preserve primitive material ranges, and bind per-material Vulkan descriptors (GPU runtime verification pending).
 - [x] Define a shared initial bird asset specification and contribution checks.
 - [ ] Import a detailed pigeon model with materials and skeleton using the asset inspector.
 - [ ] Add wing, tail, neck, and leg animation.
