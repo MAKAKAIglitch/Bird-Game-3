@@ -177,7 +177,7 @@ struct DebugVertex
     float color[3];
 };
 
-std::vector<DebugVertex> make_debug_vertices()
+std::vector<DebugVertex> make_debug_vertices(std::uint32_t& birdFirstVertex)
 {
     std::vector<DebugVertex> vertices;
     vertices.reserve(512);
@@ -207,9 +207,11 @@ std::vector<DebugVertex> make_debug_vertices()
     line(0.0F, -13.0F, 0.02F, 0.0F, 13.0F, 0.02F, 0.24F, 0.85F, 0.48F);
     line(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 6.0F, 0.28F, 0.60F, 1.0F);
 
+    birdFirstVertex = static_cast<std::uint32_t>(vertices.size());
+
     // Placeholder bird silhouette, facing +X. It is intentionally debug
     // geometry, not an imported character model.
-    constexpr float body_z = 2.25F;
+    constexpr float body_z = 0.0F;
     const float bird_r = 0.22F;
     const float bird_g = 0.78F;
     const float bird_b = 0.98F;
@@ -1070,7 +1072,7 @@ bool VulkanRenderer::create_graphics_pipeline()
     VkPushConstantRange cameraRange{};
     cameraRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     cameraRange.offset = 0;
-    cameraRange.size = 16U * sizeof(float);
+    cameraRange.size = 32U * sizeof(float);
 
     VkPipelineLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -1173,7 +1175,8 @@ bool VulkanRenderer::find_memory_type(
 
 bool VulkanRenderer::create_debug_vertex_buffer()
 {
-    const std::vector<DebugVertex> vertices = make_debug_vertices();
+    std::uint32_t birdFirstVertex = 0;
+    const std::vector<DebugVertex> vertices = make_debug_vertices(birdFirstVertex);
     if (vertices.empty() ||
         vertices.size() > std::numeric_limits<std::uint32_t>::max())
     {
@@ -1276,6 +1279,14 @@ bool VulkanRenderer::create_debug_vertex_buffer()
 
     vkUnmapMemory(device_, debugVertexMemory_);
     debugVertexCount_ = static_cast<std::uint32_t>(vertices.size());
+    if (birdFirstVertex > debugVertexCount_)
+    {
+        std::cerr << "Bird debug geometry starts beyond the vertex buffer.\\n";
+        cleanup_debug_geometry();
+        return false;
+    }
+    birdFirstVertex_ = birdFirstVertex;
+    birdVertexCount_ = debugVertexCount_ - birdFirstVertex_;
     return true;
 }
 
@@ -1465,15 +1476,45 @@ bool VulkanRenderer::record_command_buffer(
         : 1.0F;
     const std::array<float, 16> viewProjection =
         camera_.view_projection(aspectRatio);
+    std::array<float, 32> sceneConstants{};
+    std::copy(viewProjection.begin(), viewProjection.end(), sceneConstants.begin());
+    sceneConstants[16] = 1.0F;
+    sceneConstants[21] = 1.0F;
+    sceneConstants[26] = 1.0F;
+    sceneConstants[31] = 1.0F;
+
     vkCmdPushConstants(
         commandBuffer,
         graphicsPipelineLayout_,
         VK_SHADER_STAGE_VERTEX_BIT,
         0,
-        static_cast<std::uint32_t>(viewProjection.size() * sizeof(float)),
-        viewProjection.data());
+        static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
+        sceneConstants.data());
+    if (birdFirstVertex_ > 0)
+    {
+        vkCmdDraw(commandBuffer, birdFirstVertex_, 1, 0, 0);
+    }
 
-    vkCmdDraw(commandBuffer, debugVertexCount_, 1, 0, 0);
+    std::copy(
+        birdModelMatrix_.begin(),
+        birdModelMatrix_.end(),
+        sceneConstants.begin() + 16);
+    vkCmdPushConstants(
+        commandBuffer,
+        graphicsPipelineLayout_,
+        VK_SHADER_STAGE_VERTEX_BIT,
+        0,
+        static_cast<std::uint32_t>(sceneConstants.size() * sizeof(float)),
+        sceneConstants.data());
+    if (birdVertexCount_ > 0)
+    {
+        vkCmdDraw(
+            commandBuffer,
+            birdVertexCount_,
+            1,
+            birdFirstVertex_,
+            0);
+    }
     vkCmdEndRenderPass(commandBuffer);
 
     result = vkEndCommandBuffer(commandBuffer);
@@ -1857,6 +1898,75 @@ void VulkanRenderer::update_camera(float delta_time_s)
         keyboard[SDL_SCANCODE_LSHIFT] || keyboard[SDL_SCANCODE_RSHIFT];
 
     camera_.move(movement, delta_time_s);
+}
+
+void VulkanRenderer::set_bird_state(const simulation::FlightState& state) noexcept
+{
+    const auto& position = state.position_m;
+    const auto& angles = state.orientation;
+    if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
+        !std::isfinite(position.z) ||
+        !std::isfinite(angles.pitch_rad) ||
+        !std::isfinite(angles.roll_rad) ||
+        !std::isfinite(angles.yaw_rad))
+    {
+        return;
+    }
+
+    const double cp = std::cos(angles.pitch_rad);
+    const double sp = std::sin(angles.pitch_rad);
+    const double cy = std::cos(angles.yaw_rad);
+    const double sy = std::sin(angles.yaw_rad);
+    const double cr = std::cos(angles.roll_rad);
+    const double sr = std::sin(angles.roll_rad);
+
+    const double forwardX = cp * cy;
+    const double forwardY = cp * sy;
+    const double forwardZ = sp;
+
+    const double unrolledRightX = -sy;
+    const double unrolledRightY = cy;
+    const double unrolledUpX = -sp * cy;
+    const double unrolledUpY = -sp * sy;
+    const double unrolledUpZ = cp;
+
+    const double rightX = cr * unrolledRightX - sr * unrolledUpX;
+    const double rightY = cr * unrolledRightY - sr * unrolledUpY;
+    const double rightZ = -sr * unrolledUpZ;
+    const double upX = cr * unrolledUpX + sr * unrolledRightX;
+    const double upY = cr * unrolledUpY + sr * unrolledRightY;
+    const double upZ = cr * unrolledUpZ;
+
+    const std::array<double, 16> model{
+        forwardX, forwardY, forwardZ, 0.0,
+        rightX, rightY, rightZ, 0.0,
+        upX, upY, upZ, 0.0,
+        position.x, position.y, position.z, 1.0
+    };
+
+    std::array<float, 16> nextModel{};
+    for (std::size_t index = 0; index < model.size(); ++index)
+    {
+        nextModel[index] = static_cast<float>(model[index]);
+        if (!std::isfinite(nextModel[index]))
+        {
+            return;
+        }
+    }
+
+    if (hasLastBirdPosition_)
+    {
+        const renderer::Vec3f cameraOffset{
+            static_cast<float>(position.x - lastBirdPosition_.x),
+            static_cast<float>(position.y - lastBirdPosition_.y),
+            static_cast<float>(position.z - lastBirdPosition_.z)
+        };
+        camera_.translate(cameraOffset);
+    }
+
+    birdModelMatrix_ = nextModel;
+    lastBirdPosition_ = position;
+    hasLastBirdPosition_ = true;
 }
 
 void VulkanRenderer::notify_window_resized() noexcept
