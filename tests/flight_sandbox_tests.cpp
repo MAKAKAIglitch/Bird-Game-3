@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace
 {
@@ -102,11 +103,21 @@ bool test_fixed_step_is_independent_of_render_frame_partition()
 
     for (int frame = 0; frame < 60; ++frame)
     {
-        sixty_hz.advance(1.0 / 60.0);
+        const auto result = sixty_hz.advance(1.0 / 60.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "60 Hz simulation should advance"))
+        {
+            return false;
+        }
     }
     for (int frame = 0; frame < 120; ++frame)
     {
-        one_twenty_hz.advance(1.0 / 120.0);
+        const auto result = one_twenty_hz.advance(1.0 / 120.0);
+        if (!require(!result.invalid_input && !result.callback_failed,
+                     "120 Hz simulation should advance"))
+        {
+            return false;
+        }
     }
 
     const auto& a = sixty_hz.state();
