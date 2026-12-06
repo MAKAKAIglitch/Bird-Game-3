@@ -56,9 +56,11 @@ The first dependency-free force model is implemented in the simulation module un
 - Pitch, roll, and yaw control torques with angular damping.
 - Semi-implicit Euler integration for a caller-supplied fixed timestep.
 
+A reusable fixed-step accumulator lives under `src/simulation/fixed_step_clock.*`. It defaults to 120 Hz, limits the number of catch-up updates per frame, reports discarded backlog, and provides an interpolation alpha. The application loop still needs to connect this clock to live controls and the flight state.
+
 The module is a tunable gameplay approximation, not CFD and not yet a biologically calibrated pigeon model. The default species-like parameters are placeholders for prototyping. Wing-stroke kinematics, dynamic stall, feather deformation, and unsteady airflow remain future work. See [FLIGHT_MODEL.md](FLIGHT_MODEL.md).
 
-The simulation library has no SDL, Vulkan, or Jolt dependency. Its unit tests can be configured independently so contributors can work on the flight model without installing graphics SDKs.
+The simulation library has no SDL, Vulkan, or Jolt dependency. Its aerodynamic and fixed-step clock tests can be configured independently so contributors can work on the flight model without installing graphics SDKs.
 
 ## CPU and SIMD strategy
 
