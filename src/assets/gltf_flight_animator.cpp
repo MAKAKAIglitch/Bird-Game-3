@@ -218,14 +218,30 @@ GltfAnimationPoseResult GltfFlightAnimator::update(
         }
         else
         {
-            clip_elapsed_s_ = std::fmod(
-                clip_elapsed_s_ + safe_delta,
-                clip_duration);
+            const bool one_shot =
+                role == GltfFlightAnimationRole::takeoff ||
+                role == GltfFlightAnimationRole::landing;
+            if (one_shot)
+            {
+                clip_elapsed_s_ = std::min(
+                    clip_elapsed_s_ + safe_delta,
+                    clip_duration);
+            }
+            else
+            {
+                clip_elapsed_s_ = std::fmod(
+                    clip_elapsed_s_ + safe_delta,
+                    clip_duration);
+            }
             clip_time = static_cast<float>(clip_elapsed_s_);
         }
 
+        const bool loop_clip =
+            role != GltfFlightAnimationRole::flap &&
+            role != GltfFlightAnimationRole::takeoff &&
+            role != GltfFlightAnimationRole::landing;
         target_pose = sample_gltf_animation(
-            mesh, clip_index, clip_time, role != GltfFlightAnimationRole::flap);
+            mesh, clip_index, clip_time, loop_clip);
         if (!target_pose.success)
         {
             return target_pose;
