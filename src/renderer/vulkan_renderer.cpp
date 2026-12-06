@@ -2588,6 +2588,10 @@ bool VulkanRenderer::create_mesh_skinning_resources(
 
 bool VulkanRenderer::update_mesh_skinning_buffer(std::uint32_t frame_index)
 {
+    if (!staticMeshLoaded_)
+    {
+        return true;
+    }
     if (frame_index >= kFramesInFlight ||
         meshSkinPaletteMapped_[frame_index] == nullptr ||
         meshSkinPaletteBufferSize_ == 0 ||
@@ -3579,7 +3583,6 @@ bool VulkanRenderer::record_command_buffer(
                 meshPrimitives_[primitiveIndex];
             if (primitive.material_index >= meshMaterialDescriptorSets_.size() ||
                 primitiveIndex >= meshSkinPaletteDynamicOffsets_.size())
-            
             {
                 std::cerr << "A rendered mesh primitive has no material descriptor set.\n";
                 return false;
