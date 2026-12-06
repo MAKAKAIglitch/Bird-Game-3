@@ -96,7 +96,8 @@ bool update_model_skinning(
     bg3::simulation::FlightAnimationState animation_state,
     double delta_time_s,
     double wingbeat_phase_rad,
-    double wingbeat_amount)
+    double wingbeat_amount,
+    double ground_speed_mps)
 {
     const bool has_skinned_primitive = std::any_of(
         model.primitives.begin(),
@@ -110,7 +111,9 @@ bool update_model_skinning(
         return true;
     }
     if (!std::isfinite(wingbeat_phase_rad) ||
-        !std::isfinite(wingbeat_amount))
+        !std::isfinite(wingbeat_amount) ||
+        !std::isfinite(ground_speed_mps) ||
+        ground_speed_mps < 0.0)
     {
         std::cerr << "Flight animation input contains a non-finite value.\n";
         return false;
@@ -130,7 +133,8 @@ bool update_model_skinning(
         to_gltf_animation_role(animation_state),
         delta_time_s,
         wingbeat_phase_rad,
-        wingbeat_amount);
+        wingbeat_amount,
+        ground_speed_mps);
     if (!pose.success)
     {
         std::cerr << "Could not evaluate the semantic flight animation: "
@@ -374,7 +378,10 @@ int run_application(const std::filesystem::path* model_path)
                             animation_state,
                             static_cast<double>(deltaTime),
                             flight.interpolated_wingbeat_phase_rad(),
-                            flight.interpolated_wingbeat_amount()))
+                            flight.interpolated_wingbeat_amount(),
+                            std::hypot(
+                                flight.state().velocity_mps.x,
+                                flight.state().velocity_mps.y)))
                     {
                         exitCode = 1;
                         running = false;
