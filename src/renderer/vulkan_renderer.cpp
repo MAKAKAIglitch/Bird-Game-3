@@ -939,6 +939,14 @@ bool VulkanRenderer::create_graphics_pipeline()
         return false;
     }
 
+    VkPipelineDepthStencilStateCreateInfo depthStencil{};
+    depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depthStencil.depthTestEnable = VK_TRUE;
+    depthStencil.depthWriteEnable = VK_TRUE;
+    depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
+    depthStencil.depthBoundsTestEnable = VK_FALSE;
+    depthStencil.stencilTestEnable = VK_FALSE;
+
     VkGraphicsPipelineCreateInfo pipelineInfo{};
     pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
     pipelineInfo.stageCount = static_cast<std::uint32_t>(shaderStages.size());
@@ -948,6 +956,7 @@ bool VulkanRenderer::create_graphics_pipeline()
     pipelineInfo.pViewportState = &viewportState;
     pipelineInfo.pRasterizationState = &rasterization;
     pipelineInfo.pMultisampleState = &multisampling;
+    pipelineInfo.pDepthStencilState = &depthStencil;
     pipelineInfo.pColorBlendState = &colorBlending;
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = graphicsPipelineLayout_;
@@ -1124,15 +1133,26 @@ bool VulkanRenderer::create_debug_vertex_buffer()
 
 bool VulkanRenderer::create_framebuffers()
 {
+    if (depthImageViews_.size() != swapchainImageViews_.size())
+    {
+        std::cerr << "Depth image count does not match swapchain image count.\n";
+        return false;
+    }
+
     framebuffers_.reserve(swapchainImageViews_.size());
 
-    for (VkImageView imageView : swapchainImageViews_)
+    for (std::size_t index = 0; index < swapchainImageViews_.size(); ++index)
     {
+        const std::array<VkImageView, 2> attachments{
+            swapchainImageViews_[index],
+            depthImageViews_[index]
+        };
+
         VkFramebufferCreateInfo createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         createInfo.renderPass = renderPass_;
-        createInfo.attachmentCount = 1;
-        createInfo.pAttachments = &imageView;
+        createInfo.attachmentCount = static_cast<std::uint32_t>(attachments.size());
+        createInfo.pAttachments = attachments.data();
         createInfo.width = swapchainExtent_.width;
         createInfo.height = swapchainExtent_.height;
         createInfo.layers = 1;
@@ -1251,11 +1271,13 @@ bool VulkanRenderer::record_command_buffer(
         return false;
     }
 
-    VkClearValue clearColor{};
-    clearColor.color.float32[0] = 0.025F;
-    clearColor.color.float32[1] = 0.055F;
-    clearColor.color.float32[2] = 0.095F;
-    clearColor.color.float32[3] = 1.0F;
+    std::array<VkClearValue, 2> clearValues{};
+    clearValues[0].color.float32[0] = 0.025F;
+    clearValues[0].color.float32[1] = 0.055F;
+    clearValues[0].color.float32[2] = 0.095F;
+    clearValues[0].color.float32[3] = 1.0F;
+    clearValues[1].depthStencil.depth = 1.0F;
+    clearValues[1].depthStencil.stencil = 0;
 
     VkRenderPassBeginInfo renderPassInfo{};
     renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -1263,8 +1285,8 @@ bool VulkanRenderer::record_command_buffer(
     renderPassInfo.framebuffer = framebuffers_[imageIndex];
     renderPassInfo.renderArea.offset = {0, 0};
     renderPassInfo.renderArea.extent = swapchainExtent_;
-    renderPassInfo.clearValueCount = 1;
-    renderPassInfo.pClearValues = &clearColor;
+    renderPassInfo.clearValueCount = static_cast<std::uint32_t>(clearValues.size());
+    renderPassInfo.pClearValues = clearValues.data();
 
     vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
 
@@ -1486,6 +1508,7 @@ bool VulkanRenderer::recreate_swapchain()
     const bool recreated =
         create_swapchain() &&
         create_image_views() &&
+        create_depth_resources() &&
         create_render_pass() &&
         create_graphics_pipeline() &&
         create_framebuffers() &&
