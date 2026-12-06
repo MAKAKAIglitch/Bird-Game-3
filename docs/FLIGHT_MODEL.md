@@ -39,6 +39,7 @@ Pitch, roll, and yaw inputs apply configurable control torques against simple an
 - Wingbeat is currently an average thrust control, not a time-resolved wing-stroke force simulation. A deterministic 6 Hz phase drives a separate wireframe wing animation and is interpolated for rendering, but that animation does not yet deform the aerodynamic model.
 - There is no dynamic stall, unsteady airflow, vortex wake, feather deformation, or articulated wing simulation yet.
 - Starter parameters are tuning defaults, not measured species data. Each species needs a calibrated profile.
+- The renderer can display scaled Lift, Drag, Thrust, and Weight vectors in the scene; press V to toggle them. These vectors are debug visualization, not a calibrated UI scale.
 - The scalar implementation is the correctness reference. SIMD kernels have not been added yet; CPU feature detection already exists in `src/platform`.
 - The model is connected to keyboard flight controls and a wireframe debug bird; a detailed imported model, skeletal/feather articulation, and phase-resolved wing forces remain future work.
 - Jolt rigid-body/collision integration is still pending. The debug camera follows the bird's translation, but is not yet a full third-person gameplay camera.
