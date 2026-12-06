@@ -3371,7 +3371,8 @@ GltfAnimationPoseResult blend_gltf_animation_poses(
 GltfSkinningPaletteResult build_gltf_skinning_palette(
     const GltfMeshData& mesh,
     std::size_t primitive_index,
-    const GltfAnimationPoseResult& pose)
+    const GltfAnimationPoseResult& pose,
+    const GltfAnimationPoseResult& bind_pose)
 {
     GltfSkinningPaletteResult result{};
     const auto fail = [&result](std::string message)
@@ -3518,11 +3519,11 @@ GltfSkinningPaletteResult build_gltf_skinning_palette(
     // Runtime vertex positions already have the original mesh-node world
     // transform baked in by the importer. Invert that bind-pose transform,
     // not the animated pose's current mesh-node matrix.
-    const GltfAnimationPoseResult bind_pose = build_gltf_bind_pose(mesh);
     if (!bind_pose.success ||
+        bind_pose.world_matrices.size() != mesh.rig_nodes.size() ||
         primitive.mesh_node_index >= bind_pose.world_matrices.size())
     {
-        return fail("Could not evaluate the skinned mesh-node bind transform.");
+        return fail("A complete bind pose is required for skin palette construction.");
     }
 
     const std::array<float, 16>& mesh_bind_world =
@@ -3568,6 +3569,22 @@ GltfSkinningPaletteResult build_gltf_skinning_palette(
 
     result.success = true;
     return result;
+}
+
+GltfSkinningPaletteResult build_gltf_skinning_palette(
+    const GltfMeshData& mesh,
+    std::size_t primitive_index,
+    const GltfAnimationPoseResult& pose)
+{
+    const GltfAnimationPoseResult bind_pose = build_gltf_bind_pose(mesh);
+    if (!bind_pose.success)
+    {
+        GltfSkinningPaletteResult result{};
+        result.error = bind_pose.error;
+        return result;
+    }
+    return build_gltf_skinning_palette(
+        mesh, primitive_index, pose, bind_pose);
 }
 
 } // namespace bg3::assets
