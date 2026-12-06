@@ -1,0 +1,36 @@
+#pragma once
+
+#include "simulation/aerodynamics.hpp"
+
+#include <cstdint>
+
+namespace bg3::simulation
+{
+enum class FlightAnimationState : std::uint8_t
+{
+    idle,
+    flapping,
+    gliding,
+    stalled
+};
+
+// Chooses a semantic animation state from aerodynamic telemetry and the
+// smoothed visual wingbeat envelope. Threshold hysteresis prevents flicker
+// when airspeed or wingbeat amplitude sits near a boundary.
+class FlightAnimationStateController
+{
+public:
+    [[nodiscard]] FlightAnimationState update(
+        const AeroTelemetry& telemetry,
+        double wingbeat_amount) noexcept;
+
+    [[nodiscard]] FlightAnimationState state() const noexcept;
+    void reset() noexcept;
+
+private:
+    FlightAnimationState state_ = FlightAnimationState::idle;
+};
+
+[[nodiscard]] const char* flight_animation_state_name(
+    FlightAnimationState state) noexcept;
+} // namespace bg3::simulation
