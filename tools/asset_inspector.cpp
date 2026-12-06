@@ -81,13 +81,19 @@ void print_mesh_report(const bg3::assets::GltfMeshData& mesh)
               << "Vertices: " << mesh.vertices.size() << '\n'
               << "Triangle indices: " << mesh.indices.size() << '\n'
               << "Triangles: " << mesh.indices.size() / 3U << '\n'
+              << "Primitives: " << mesh.primitives.size() << '\n'
+              << "Materials: " << (mesh.materials.empty() ? 0U : mesh.materials.size() - 1U) << '\n'
+              << "glTF textures: " << mesh.textures.size() << '\n'
+              << "Decoded images: " << std::count_if(
+                     mesh.textures.begin(), mesh.textures.end(),
+                     [](const auto& texture) { return !texture.pixels.empty(); }) << '\n'
               << "Coordinate system: right-handed, Z-up\n"
               << "Bounds:\n"
               << "  X: " << minimum[0] << " .. " << maximum[0] << '\n'
               << "  Y: " << minimum[1] << " .. " << maximum[1] << '\n'
               << "  Z: " << minimum[2] << " .. " << maximum[2] << '\n'
-              << "Note: this is CPU geometry only; materials, textures, skinning, "
-                 "and GPU upload are not included.\n";
+              << "Note: CPU mesh/material import is complete; Vulkan GPU upload is "
+                 "performed by the game. Skinning and animation are not included.\n";
 }
 } // namespace
 
