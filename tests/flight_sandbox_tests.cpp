@@ -180,6 +180,30 @@ bool test_wingbeat_phase_uses_fixed_simulation_time()
                    "reset should return wingbeat phase to zero");
 }
 
+bool test_wingbeat_phase_is_interpolated_for_rendering()
+{
+    bg3::simulation::FlightSandbox sandbox;
+    bg3::simulation::FlightControl controls{};
+    controls.wingbeat = 1.0;
+    if (!require(sandbox.set_controls(controls), "wingbeat control should be accepted"))
+    {
+        return false;
+    }
+
+    const auto result = sandbox.advance(1.5 / 120.0);
+    if (!require(!result.invalid_input && !result.callback_failed,
+                 "partial-step wingbeat update should succeed") ||
+        !require(result.steps_executed == 1, "one full simulation step should execute"))
+    {
+        return false;
+    }
+
+    constexpr double kExpectedPhase = 3.0 * 3.14159265358979323846 / 20.0;
+    const double renderPhase = sandbox.interpolated_wingbeat_phase_rad();
+    return require(near(std::sin(renderPhase), std::sin(kExpectedPhase), 1.0e-7),
+                   "wingbeat phase should include the fractional render remainder");
+}
+
 bool test_interpolated_state_stays_between_fixed_steps()
 {
     bg3::simulation::FlightSandbox sandbox;
@@ -210,6 +234,7 @@ int main()
         !test_fixed_step_advances_a_finite_flight_state() ||
         !test_fixed_step_is_independent_of_render_frame_partition() ||
         !test_interpolated_state_stays_between_fixed_steps() ||
+        !test_wingbeat_phase_is_interpolated_for_rendering() ||
         !test_wingbeat_phase_uses_fixed_simulation_time())
     {
         return 1;
