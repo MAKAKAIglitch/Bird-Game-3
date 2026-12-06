@@ -47,7 +47,7 @@ See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVEL
 | Rigid-body physics | Jolt Physics 5.7.0 (integration pending) |
 | Flight simulation | Custom scalar C++20 aerodynamic model |
 | CPU baseline | Portable scalar implementation |
-| Optional CPU path | Runtime-dispatched AVX2/FMA3; AVX-512 remains optional |
+| Optional CPU path | Planned runtime-dispatched AVX2/FMA3 kernels; not implemented yet |
 
 Dependencies are fetched at configure time from their official upstream repositories and pinned to release tags. Their licenses and upstream links are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
