@@ -77,6 +77,13 @@ int test_load_active_scene_triangle()
     {
         return fail("runtime triangle geometry counts or indices are incorrect");
     }
+    if (joint_influence_counts[5] == 0U ||
+        joint_influence_counts[6] == 0U ||
+        mesh.rig_nodes[7].name != "left_leg_joint" ||
+        mesh.rig_nodes[8].name != "right_leg_joint")
+    {
+        return fail("both leg joints must exist and influence their leg geometry");
+    }
 
     const auto close = [](float left, float right)
     {
@@ -596,7 +603,7 @@ int test_prototype_pigeon_asset()
         inspected.report.meshes != 1 ||
         inspected.report.skins != 1 ||
         inspected.report.animations != 7 ||
-        inspected.report.animation_channels != 30)
+        inspected.report.animation_channels != 32)
     {
         std::cerr << "Pigeon inspection error: " << inspected.error << '\n';
         return fail("prototype pigeon inventory is incorrect");
@@ -613,12 +620,12 @@ int test_prototype_pigeon_asset()
     const bg3::assets::GltfMeshData& mesh = imported.mesh;
     if (mesh.vertices.size() < 1500U ||
         mesh.indices.size() < 2500U ||
-        mesh.primitives.size() != 4U ||
+        mesh.primitives.size() != 5U ||
         mesh.materials.size() != 4U ||
-        mesh.rig_nodes.size() != 7U ||
+        mesh.rig_nodes.size() != 9U ||
         mesh.skins.size() != 1U ||
         mesh.skins[0].joint_node_indices !=
-            std::vector<std::uint32_t>{1U, 2U, 3U, 4U, 5U} ||
+            std::vector<std::uint32_t>{1U, 2U, 3U, 4U, 5U, 7U, 8U} ||
         mesh.animations.size() != 7U ||
         mesh.animations[0].name != "flap_cycle" ||
         mesh.animations[0].channels.size() != 2U ||
@@ -628,7 +635,7 @@ int test_prototype_pigeon_asset()
         mesh.animations[4].name != "takeoff" ||
         mesh.animations[5].name != "landing" ||
         mesh.animations[6].name != "ground_walk_loop" ||
-        mesh.animations[6].channels.size() != 5U)
+        mesh.animations[6].channels.size() != 7U)
     {
         return fail("prototype pigeon geometry, materials, rig, or flap clip is incomplete");
     }
@@ -644,6 +651,7 @@ int test_prototype_pigeon_asset()
         }
     }
 
+    std::array<std::size_t, 7> joint_influence_counts{};
     for (const bg3::assets::GltfMeshVertex& vertex : mesh.vertices)
     {
         float weight_sum = 0.0F;
@@ -656,9 +664,13 @@ int test_prototype_pigeon_asset()
             }
             weight_sum += vertex.weights[influence];
             if (vertex.weights[influence] > 0.0F &&
-                vertex.joints[influence] >= 5U)
+                vertex.joints[influence] >= 7U)
             {
                 return fail("prototype pigeon vertex references a missing joint");
+            }
+            if (vertex.weights[influence] > 0.0F)
+            {
+                ++joint_influence_counts[vertex.joints[influence]];
             }
         }
         if (std::abs(weight_sum - 1.0F) > 1.0e-4F)
@@ -683,10 +695,10 @@ int test_prototype_pigeon_asset()
     {
         const auto palette = bg3::assets::build_gltf_skinning_palette(
             mesh, primitive_index, bind_pose, bind_pose);
-        if (!palette.success || palette.matrices.size() != 5U)
+        if (!palette.success || palette.matrices.size() != 7U)
         {
             std::cerr << "Pigeon bind-palette error: " << palette.error << '\n';
-            return fail("prototype pigeon did not produce a five-joint bind palette");
+            return fail("prototype pigeon did not produce a seven-joint bind palette");
         }
         for (const auto& matrix : palette.matrices)
         {
@@ -736,6 +748,19 @@ int test_prototype_pigeon_asset()
         return fail("runtime clip discovery did not find every bundled pigeon animation");
     }
 
+    const auto walk_pose =
+        bg3::assets::sample_gltf_animation(mesh, 6U, 0.5F);
+    const auto walk_palette = bg3::assets::build_gltf_skinning_palette(
+        mesh, 4U, walk_pose, bind_pose);
+    if (!walk_pose.success || !walk_palette.success ||
+        walk_palette.matrices.size() != 7U ||
+        !(std::abs(walk_palette.matrices[5][1]) > 0.2F) ||
+        !(std::abs(walk_palette.matrices[6][1]) > 0.2F) ||
+        !(walk_palette.matrices[5][1] * walk_palette.matrices[6][1] < 0.0F))
+    {
+        return fail("ground-walk animation must swing the two leg joints in opposite phases");
+    }
+
     const auto flap_pose =
         bg3::assets::sample_gltf_animation(mesh, 0U, 0.5F);
     if (!flap_pose.success)
@@ -745,7 +770,7 @@ int test_prototype_pigeon_asset()
     }
     const auto flap_palette = bg3::assets::build_gltf_skinning_palette(
         mesh, 1U, flap_pose, bind_pose);
-    if (!flap_palette.success || flap_palette.matrices.size() != 5U ||
+    if (!flap_palette.success || flap_palette.matrices.size() != 7U ||
         !(flap_palette.matrices[1][6] < -0.5F) ||
         !(flap_palette.matrices[2][6] > 0.5F))
     {
