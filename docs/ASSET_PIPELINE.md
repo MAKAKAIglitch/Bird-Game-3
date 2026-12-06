@@ -65,6 +65,12 @@ For a player bird, aim for:
 
 These are quality targets, not requirements for every environment asset.
 
+## Procedural leg IK foundation
+
+The runtime includes a small, dependency-free two-bone solver in `src/animation/leg_ik.hpp`. It solves hip, knee, and ankle pitch for a target in the forward/up plane, supports mirrored bend direction for left/right legs, aligns the foot to a requested ground pitch, clamps unreachable targets, and rejects non-finite or degenerate inputs. The solver is covered by `birdgame_leg_ik_tests`.
+
+This is deliberately a foundation rather than a claimed finished character feature: the bundled pigeon still has one rigid leg segment per side and its current seven-joint skin does not contain knee or ankle nodes. The solver is not yet applied to the rendered rig, and terrain sampling/foot contact remain future work.
+
 ## Feather detail and performance
 
 Use detail where it is visible:
