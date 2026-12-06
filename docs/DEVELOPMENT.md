@@ -4,46 +4,52 @@
 
 The repository contains an early C++20 Vulkan renderer. It creates an SDL3 Vulkan window, selects a physical device, creates a logical device and swapchain, and submits a render pass that clears the screen to a dark blue color. Swapchain resources are recreated when the window size changes.
 
-There is no 3D geometry or playable bird yet. Jolt Physics is fetched and linked as the rigid-body/collision dependency; the bird flight model is not implemented yet.
+A dependency-free aerodynamic module implements an initial force model and has its own unit tests. It is not yet connected to a rendered bird or the application loop. There is no 3D geometry or playable bird yet. Jolt Physics is fetched and linked as the future rigid-body/collision dependency; its runtime integration is pending.
 
 ## Requirements
 
 - CMake 3.24 or newer.
-- Git.
+- Git for FetchContent dependencies when building the game executable.
 - C++20 compiler:
   - Windows: Visual Studio 2022 (MSVC).
   - Linux: GCC 12+ or Clang 16+.
-- Vulkan SDK or system Vulkan development packages, including headers and loader.
+- Vulkan SDK or system Vulkan development packages, including headers and loader, for the game executable.
+
+## Build and test only the aerodynamic module
+
+This configuration does not fetch SDL3 or Jolt and does not require the Vulkan SDK. It is useful for contributors working on simulation math and tests.
+
+    cmake -S . -B build-simulation -G Ninja \
+      -DBG3_BUILD_GAME=OFF \
+      -DBG3_BUILD_JOLT=OFF \
+      -DBG3_BUILD_TESTS=ON \
+      -DCMAKE_BUILD_TYPE=Release
+    cmake --build build-simulation --parallel 4
+    ctest --test-dir build-simulation --output-on-failure
 
 ## Linux (Fedora)
 
 Install the build tools and Vulkan development files:
 
-```sh
-sudo dnf install git cmake gcc-c++ ninja-build \
-  vulkan-headers vulkan-loader-devel \
-  libX11-devel libXext-devel libXrandr-devel libXcursor-devel \
-  libXi-devel libXfixes-devel libXScrnSaver-devel \
-  wayland-devel wayland-protocols-devel libxkbcommon-devel \
-  libdrm-devel mesa-libEGL-devel mesa-libGL-devel \
-  alsa-lib-devel pulseaudio-libs-devel libdecor-devel
-```
+    sudo dnf install git cmake gcc-c++ ninja-build \
+      vulkan-headers vulkan-loader-devel \
+      libX11-devel libXext-devel libXrandr-devel libXcursor-devel \
+      libXi-devel libXfixes-devel libXScrnSaver-devel \
+      wayland-devel wayland-protocols-devel libxkbcommon-devel \
+      libdrm-devel mesa-libEGL-devel mesa-libGL-devel \
+      alsa-lib-devel pulseaudio-libs-devel libdecor-devel
 
 If your distribution does not provide the Vulkan development package names above, install the official LunarG Vulkan SDK for your distribution.
 
 Configure and build:
 
-```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel 4
-ctest --test-dir build --output-on-failure
-```
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --parallel 4
+    ctest --test-dir build --output-on-failure
 
 Run the Vulkan bootstrap:
 
-```sh
-./build/birdgame
-```
+    ./build/birdgame
 
 It should open a window, print the selected Vulkan GPU, and continuously present the first clear-color frame. Resize the window to exercise swapchain recreation; close the window to exit.
 
@@ -53,17 +59,13 @@ Install Visual Studio 2022 with the Desktop development with C++ workload, CMake
 
 Open a Developer PowerShell in the repository root:
 
-```powershell
-cmake -S . -B build -A x64
-cmake --build build --config Release --parallel 4
-ctest --test-dir build -C Release --output-on-failure
-```
+    cmake -S . -B build -A x64
+    cmake --build build --config Release --parallel 4
+    ctest --test-dir build -C Release --output-on-failure
 
 Run:
 
-```powershell
-.\build\Release\birdgame.exe
-```
+    .\build\Release\birdgame.exe
 
 The Vulkan SDK installer normally configures the VULKAN_SDK environment variable. If CMake cannot find Vulkan, verify that the SDK is installed and that the current terminal sees that variable.
 
@@ -71,29 +73,21 @@ The Vulkan SDK installer normally configures the VULKAN_SDK environment variable
 
 Disable Jolt fetching temporarily (for a quick SDL/Vulkan bootstrap build):
 
-```sh
-cmake -S . -B build -DBG3_BUILD_JOLT=OFF
-```
+    cmake -S . -B build -DBG3_BUILD_JOLT=OFF
 
 Build Jolt specifically for AVX2/FMA-capable CPUs:
 
-```sh
-cmake -S . -B build-avx2 -DBG3_JOLT_AVX2=ON
-```
+    cmake -S . -B build-avx2 -DBG3_JOLT_AVX2=ON
 
 The AVX2 option is OFF by default. It changes the Jolt build target and must only be enabled when building for machines that support those CPU instructions. It is not a runtime-dispatched universal binary. AVX-512 remains disabled.
 
 Print detected CPU SIMD capabilities without opening a window:
 
-```sh
-./build/birdgame --cpu-info
-```
+    ./build/birdgame --cpu-info
 
 Run the lightweight self-test without opening a window:
 
-```sh
-./build/birdgame --self-test
-```
+    ./build/birdgame --self-test
 
 On Windows, use the corresponding executable path under the selected build configuration for both commands.
 
