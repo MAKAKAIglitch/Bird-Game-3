@@ -20,6 +20,7 @@ public:
     [[nodiscard]] const FlightState& state() const noexcept;
     [[nodiscard]] const FlightControl& controls() const noexcept;
     [[nodiscard]] const AeroTelemetry& telemetry() const noexcept;
+    [[nodiscard]] double wingbeat_phase_rad() const noexcept;
 
 private:
     static bool step_callback(void* user_data, double fixed_delta_time_s) noexcept;
@@ -32,5 +33,6 @@ private:
     FlightState current_state_{};
     FlightControl controls_{};
     AeroTelemetry telemetry_{};
+    double wingbeat_phase_rad_ = 0.0;
 };
 } // namespace bg3::simulation
