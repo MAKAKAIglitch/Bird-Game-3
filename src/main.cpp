@@ -8,6 +8,8 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <iomanip>
@@ -18,7 +20,7 @@
 
 namespace
 {
-constexpr std::string_view kVersion = "0.10.0";
+constexpr std::string_view kVersion = "0.13.0";
 
 void print_cpu_features()
 {
@@ -47,6 +49,67 @@ int run_self_test()
 
     std::cout << "Bird Game 3 self-test passed.\n";
     return 0;
+}
+
+bool update_model_skinning(
+    bg3::VulkanRenderer& renderer,
+    const bg3::assets::GltfMeshData& model,
+    float animation_time_seconds)
+{
+    const bool has_skinned_primitive = std::any_of(
+        model.primitives.begin(),
+        model.primitives.end(),
+        [](const bg3::assets::GltfMeshPrimitive& primitive)
+        {
+            return primitive.skin_index != bg3::assets::kNoGltfSkin;
+        });
+    if (!has_skinned_primitive)
+    {
+        return true;
+    }
+
+    const bg3::assets::GltfAnimationPoseResult pose =
+        model.animations.empty()
+            ? bg3::assets::build_gltf_bind_pose(model)
+            : bg3::assets::sample_gltf_animation(
+                  model, 0, animation_time_seconds, true);
+    if (!pose.success)
+    {
+        std::cerr << "Could not evaluate the bird skeleton pose: "
+                  << pose.error << '\n';
+        return false;
+    }
+
+    std::vector<std::vector<std::array<float, 16>>> palettes(
+        model.primitives.size());
+    for (std::size_t primitive_index = 0;
+         primitive_index < model.primitives.size(); ++primitive_index)
+    {
+        const bg3::assets::GltfMeshPrimitive& primitive =
+            model.primitives[primitive_index];
+        if (primitive.skin_index == bg3::assets::kNoGltfSkin)
+        {
+            continue;
+        }
+
+        const bg3::assets::GltfSkinningPaletteResult palette =
+            bg3::assets::build_gltf_skinning_palette(
+                model, primitive_index, pose);
+        if (!palette.success)
+        {
+            std::cerr << "Could not build the bird skinning palette: "
+                      << palette.error << '\n';
+            return false;
+        }
+        palettes[primitive_index] = palette.matrices;
+    }
+
+    if (!renderer.set_skinning_palettes(palettes))
+    {
+        std::cerr << "The Vulkan renderer rejected the current skinning palettes.\n";
+        return false;
+    }
+    return true;
 }
 
 int run_application(const std::filesystem::path* model_path)
@@ -112,9 +175,8 @@ int run_application(const std::filesystem::path* model_path)
             }
             else
             {
-                std::cout << "Rendering a static glTF mesh. The whole mesh follows "
-                             "flight position and orientation; skeletal wing "
-                             "animation is not implemented yet.\n";
+                std::cout << "Rendering the imported glTF mesh with Vulkan skinning. "
+                             "The first animation clip loops automatically when present.\n";
             }
             std::cout << "Model loading: birdgame --model path/to/bird.glb\n"
                          "Camera: WASD move, R/F vertical, Shift boost, "
@@ -130,6 +192,7 @@ int run_application(const std::filesystem::path* model_path)
             bool running = true;
             SDL_Event event{};
             auto previousFrame = std::chrono::steady_clock::now();
+            const auto animationStart = previousFrame;
             auto previousTelemetryUpdate = previousFrame;
             while (running)
             {
@@ -193,6 +256,18 @@ int run_application(const std::filesystem::path* model_path)
                             flight.controls().wingbeat);
                         renderer.set_flight_telemetry(flight.telemetry());
                         renderer.update_camera(deltaTime);
+                    }
+                }
+
+                if (running && model_path != nullptr &&
+                    !loaded_model.skins.empty())
+                {
+                    const float animationTime = std::chrono::duration<float>(
+                        currentFrame - animationStart).count();
+                    if (!update_model_skinning(renderer, loaded_model, animationTime))
+                    {
+                        exitCode = 1;
+                        running = false;
                     }
                 }
 
