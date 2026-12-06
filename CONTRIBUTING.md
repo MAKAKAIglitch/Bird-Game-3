@@ -18,6 +18,8 @@ Thanks for considering a contribution. The project welcomes code, 3D art, animat
 - Do not commit generated build output, binaries, or downloaded dependencies.
 
 ## Art and audio contributions
+For bird models, use glTF 2.0 or GLB and run the repository's bg3_asset_inspector before opening a Pull Request. Follow [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) for rig, geometry, scale, and material expectations. A successful inspection confirms document structure only; reviewers still need to inspect the model visually.
+
 Every submitted asset must include:
 - Creator or source.
 - Original download/source URL where applicable.
