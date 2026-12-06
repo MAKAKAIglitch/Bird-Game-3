@@ -27,11 +27,12 @@ The repository currently contains:
 - GPU selection and a Vulkan logical device.
 - Swapchain, image views, render pass, framebuffers, command buffers, and frame synchronization.
 - A first Vulkan clear-color frame with swapchain recreation on resize.
-- A pinned Jolt Physics dependency.
+- A pinned Jolt Physics dependency for future rigid-body and collision integration.
 - Runtime CPU feature detection for SSE2, AVX, AVX2, FMA3, AVX-512F, and NEON.
-- A lightweight self-test and a `--cpu-info` diagnostic command.
+- A dependency-free aerodynamic simulation module with lift, drag, gravity, average wingbeat thrust, a simple stall model, and pitch/roll/yaw control torques.
+- Deterministic aerodynamic unit tests that can be built without SDL3, Vulkan, or Jolt.
 
-There is **not yet a 3D model, playable bird, or game build**. The next renderer milestone is debug geometry, a camera, and a basic outdoor test scene.
+There is **not yet a 3D model, playable bird, or game build**. The aerodynamic module is not yet connected to a player controller or rendered scene. The next renderer milestone is debug geometry and a controllable camera.
 
 See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
 
@@ -43,9 +44,10 @@ See [ROADMAP.md](ROADMAP.md) for milestones and [docs/DEVELOPMENT.md](docs/DEVEL
 | Build | CMake 3.24+ |
 | Window/input | SDL3 3.4.22 |
 | Rendering API | Vulkan SDK / system Vulkan loader |
-| Rigid-body physics | Jolt Physics 5.7.0 |
-| CPU baseline | Portable build; Jolt SSE2-compatible configuration |
-| Optional CPU path | Jolt AVX2/FMA build option, disabled by default |
+| Rigid-body physics | Jolt Physics 5.7.0 (integration pending) |
+| Flight simulation | Custom scalar C++20 aerodynamic model |
+| CPU baseline | Portable scalar implementation |
+| Optional CPU path | Runtime-dispatched AVX2/FMA3; AVX-512 remains optional |
 
 Dependencies are fetched at configure time from their official upstream repositories and pinned to release tags. Their licenses and upstream links are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -61,8 +63,8 @@ Dependencies are fetched at configure time from their official upstream reposito
 
 - CMake 3.24 or newer.
 - C++20 compiler: MSVC 2022+, GCC 12+, or Clang 16+.
-- Vulkan SDK or development packages, including headers and loader.
-- Git (CMake FetchContent downloads SDL3 and Jolt from their official repositories).
+- Vulkan SDK or development packages, including headers and loader, for the game executable.
+- Git (CMake FetchContent downloads SDL3 and Jolt from their official repositories when the game target is enabled).
 
 Build instructions: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
